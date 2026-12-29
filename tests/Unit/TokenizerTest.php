@@ -8,7 +8,7 @@ final class TokenizerTest extends TestCase
     public function testStopwordsCasePunctuationNumbersAndUnicode(): void
     {
         $tokenizer = new Tokenizer(['custom']);
-        $this->assertSame(['solar' => 2, 'café' => 1, 'বাংলা' => 1, 'énergie' => 1], $tokenizer->frequencies('The SOLAR, solar! Café বাংলা ÉNERGIE 123 custom a.'));
+        $this->assertSame(['solar' => 2, 'cafe' => 1, 'বাংলা' => 1, 'energie' => 1], $tokenizer->frequencies('The SOLAR, solar! Café বাংলা ÉNERGIE 123 custom a.'));
         $this->assertSame([], $tokenizer->frequencies('the and 123 a !'));
     }
     public function testWeightsAndIndexBounds(): void

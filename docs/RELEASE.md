@@ -1,9 +1,7 @@
-Related Links 2.1 makes reader recommendations independent of cache eviction: ranked IDs are persisted and scoring runs in deduplicated background jobs. Destination and taxonomy reads are batched, corpus/term statistics update incrementally, and unchanged saves/revisions no longer invalidate unrelated results.
+Related Links 2.2 improves local recommendations with field-normalized BM25F, informative title and rare-term retrieval, same-language selection and duplicate suppression. Manual choices remain immediate and may intentionally cross language/topic boundaries. Public destination validation and durable background scoring remain in place.
 
-Manual selections and original shortcodes remain supported. Private, password-protected, deleted, and excluded destinations are revalidated when rendered. New index health/rebuild/retry controls and `wp rlic status`, `reindex`, `process`, and `retry` commands support recovery and large sites.
+The fixed eight-query multilingual development rubric improved mean NDCG@3 from 0.9471 to 1.0000. This is synthetic acceptance evidence, not a production quality guarantee. Use `wp rlic evaluate --file=labels.json` with your own editorial labels; see docs/QUALITY.md. Language detection is heuristic; integrations and explicit language metadata take precedence.
 
-A schema upgrade queues an initial rebuild without deleting manual choices. Automatic recommendations become available as background jobs finish. Requirements remain WordPress 6.6+ / PHP 7.4+. Back up and test on staging before upgrading.
+Schema migration queues a background rebuild, preserving existing manual choices and usable lists. Requirements: WordPress 6.6+ and PHP 7.4+. See docs/PERFORMANCE.md for measured performance and limits.
 
-See docs/PERFORMANCE.md for the synthetic 1k/10k/100k comparison and its limits. In this workload the 100k reader p95 fell from 736.09 ms to 9.56 ms and queries from 613 to 7. Background retrieval remains expensive and is addressed in the next relevance increment. These are local plugin-call measurements, not production/full-page latency guarantees.
-
-WordPress.org directory publication remains pending SVN authentication. GitHub publication is separate from the directory release.
+WordPress.org publication remains pending SVN authentication. GitHub release publication is separate.

@@ -21,3 +21,17 @@ Bulk fixture seeding is not production indexing throughput. The separate indexin
 Forced full reindex at 100k: 2.0 reindexed the 100-document sample at 180.46 documents/s; 2.1 at 52.62 documents/s, with additional transactional statistics, durable invalidation and fencing. This is a measured write-throughput tradeoff, not an across-the-board speedup. Unchanged ordinary saves now skip indexing entirely. Earlier 2.1 probes exposed repeated mass updates to already-pending refresh jobs; coalescing pending work and targeting stored result sources reduced the same probe from 15.43s to 1.90s. Those diagnostic artifacts are retained separately. The indexing fixture has 100k indexed documents but only 60 precomputed recommendation lists; a fully populated reverse-dependency graph can cost more.
 
 The checked-in raw reader/indexing results are in [benchmarks](benchmarks). This corpus is intentionally synthetic and low-vocabulary: it establishes the query-count improvement and dense-posting-list limit, not general relevance or a production SLA. Background computation is timed separately from delivery; precomputed lists are required for the fast path. The next increments add a larger stored-list fixture, stronger candidate retrieval and a separate labelled relevance rubric.
+
+## 2.2 field-normalized retrieval
+
+Same deterministic corpus, real field lengths/frequencies and language/signatures populated through the tokenizer. Reader p95 / background refresh p95:
+
+| Posts | Reader p95 | Background p95 | Queries |
+|---:|---:|---:|---:|
+| 1000 | 6.15 ms | 27.865 ms | 8 |
+| 10000 | 8.645 ms | 57.212 ms | 8 |
+| 100000 | 10.297 ms | 1135.147 ms | 8 |
+
+At 100k the reader is still fast and returns three results; the additional batched language lookup accounts for query eight. Background p95 decreases from 1428.60 to 1135.15 ms, but dense informative posting lists still cost about a second. Candidate limits bound ranking/hydration, not all SQL posting reads. Peak PHP allocation including seeding is 58 MiB. Only 60 stored lists are populated in this comparable fixture; final operational testing adds a fully populated reverse graph. No claim of production capacity or general semantic quality follows from this corpus.
+
+The actual forced index adapter probe at 100k is 46.49 documents/s for 100 documents (2.151 s), compared with 52.62 in 2.1 and 180.46 in 2.0. Field statistics, signatures and race fences add write work; unchanged ordinary saves still skip it. Refresh jobs are excluded from this adapter throughput measurement.

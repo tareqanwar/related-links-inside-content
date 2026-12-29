@@ -1,0 +1,98 @@
+{
+    "version": "2.0.0",
+    "fixture_sha256": "9d1ff3026502128ca50592e511bb31760ca9d02b51286cd5434dda99bd77c7f5",
+    "label_author": "Synthetic acceptance rubric authored during development; not human ratings on a production site. Grades: direct useful follow-up=3; adjacent useful topic=2; unrelated, wrong language or redundant duplicate=0.",
+    "queries": 8,
+    "mean_ndcg_at_3": 0.9471220530919126,
+    "mean_precision_at_3": 0.6666666666666666,
+    "cases": [
+        {
+            "case": "solar",
+            "ranked": [
+                "direct",
+                "duplicate",
+                "related"
+            ],
+            "ndcg": 0.95583058934618,
+            "precision": 0.6666666666666666,
+            "recall": 1
+        },
+        {
+            "case": "compost",
+            "ranked": [
+                "direct",
+                "related",
+                "other-corpus-post"
+            ],
+            "ndcg": 1,
+            "precision": 0.6666666666666666,
+            "recall": 1
+        },
+        {
+            "case": "portrait",
+            "ranked": [
+                "direct",
+                "related",
+                "other-corpus-post"
+            ],
+            "ndcg": 1,
+            "precision": 0.6666666666666666,
+            "recall": 1
+        },
+        {
+            "case": "bread",
+            "ranked": [
+                "direct",
+                "duplicate",
+                "related"
+            ],
+            "ndcg": 0.95583058934618,
+            "precision": 0.6666666666666666,
+            "recall": 1
+        },
+        {
+            "case": "trail",
+            "ranked": [
+                "direct",
+                "related",
+                "other-corpus-post"
+            ],
+            "ndcg": 1,
+            "precision": 0.6666666666666666,
+            "recall": 1
+        },
+        {
+            "case": "coffee",
+            "ranked": [
+                "direct",
+                "related",
+                "other-corpus-post"
+            ],
+            "ndcg": 1,
+            "precision": 0.6666666666666666,
+            "recall": 1
+        },
+        {
+            "case": "french",
+            "ranked": [
+                "unrelated",
+                "direct",
+                "related"
+            ],
+            "ndcg": 0.6653152460429406,
+            "precision": 0.6666666666666666,
+            "recall": 1
+        },
+        {
+            "case": "bengali",
+            "ranked": [
+                "direct",
+                "related",
+                "unrelated"
+            ],
+            "ndcg": 1,
+            "precision": 0.6666666666666666,
+            "recall": 1
+        }
+    ]
+}

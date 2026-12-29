@@ -4,7 +4,7 @@
  * Plugin Name: Related Links Inside Content
  * Plugin URI: https://wordpress.org/plugins/related-links-inside-content/
  * Description: Relevant internal links with private local content matching, manual curation, and a block editor block.
- * Version: 2.1.0
+ * Version: 2.2.0
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Tareq Anwar
@@ -15,10 +15,10 @@
  */
 
 defined('ABSPATH') || exit;
-define('RLIC_VERSION', '2.1.0');
+define('RLIC_VERSION', '2.2.0');
 define('RLIC_FILE', __FILE__);
-define('RLIC_SCHEMA', '2');
-foreach (['Tokenizer', 'Ranker', 'Queue', 'Store', 'Index', 'Recommendations', 'Worker', 'Commands', 'Plugin'] as $rlic_class) {
+define('RLIC_SCHEMA', '3');
+foreach (['Language', 'Tokenizer', 'Ranker', 'Queue', 'Store', 'Index', 'Recommendations', 'Worker', 'Evaluator', 'Commands', 'Plugin'] as $rlic_class) {
     require_once __DIR__ . '/includes/' . $rlic_class . '.php';
 }
 add_action('plugins_loaded', static function () {
@@ -31,7 +31,7 @@ add_action('plugins_loaded', static function () {
     $worker = new \RLIC\Worker($index, $recommendations, $queue);
     (new \RLIC\Plugin($index, $recommendations, $queue, $worker))->boot();
     if (defined('WP_CLI') && WP_CLI) {
-        \WP_CLI::add_command('rlic', new \RLIC\Commands($index, $queue, $worker));
+        \WP_CLI::add_command('rlic', new \RLIC\Commands($index, $queue, $worker, $recommendations));
     }
 });
 register_activation_hook(__FILE__, ['RLIC\\Index', 'install']);

@@ -4,7 +4,7 @@ Tags: related posts, internal links, related content, content recommendations, g
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.1.0
+Stable tag: 2.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -15,7 +15,7 @@ Relevant internal links with manual selections, automatic content matching, or b
 Help readers discover useful content without sending your articles to an outside service.
 
 * **Manual**: search published posts/pages, choose up to 12 links, and control their order.
-* **Automatic**: rank local content using weighted BM25 text relevance and shared categories/tags.
+* **Automatic**: rank local content using field-normalized BM25F text relevance and shared categories/tags.
 * **Hybrid**: show your manual selections first, then fill remaining places with automatic matches.
 * **Block editor**: insert the Related Links block and choose its mode, heading, and link count.
 * **Shortcodes**: place recommendations exactly where you want them.
@@ -24,7 +24,7 @@ Help readers discover useful content without sending your articles to an outside
 * **Private by design**: no external requests, tracking, API keys, or remote AI service.
 * **Safe destinations**: drafts, private posts, password-protected posts, trashed posts, and excluded posts never appear as recommendations, even from cached results.
 
-The index weights titles four times, excerpts twice, and body text once. BM25 accounts for term rarity, frequency saturation, and document length. A small shared-taxonomy signal supplements text relevance. The default Uncategorized category is ignored. This is lexical matching, not semantic AI: synonyms and languages without word boundaries may need manual curation. There is no universal best ranking algorithm; evaluate suggestions against your own content.
+BM25F normalizes title, excerpt, and body lengths separately, then combines their evidence with weights 4:2:1 before term saturation. Informative title terms and rare terms receive priority during candidate retrieval. Same-language matching and near-duplicate suppression improve the final list. A small shared-taxonomy signal supplements text relevance. The default Uncategorized category is ignored. This is lexical matching, not semantic AI: synonyms and languages without word boundaries may need manual curation. There is no universal best ranking algorithm; evaluate suggestions against your own content.
 
 Indexing and recommendation refreshes run in recoverable, deduplicated WordPress Cron jobs with retries and bounded work budgets. Reader requests load durable ranked IDs and never run the scoring engine. Changed published content queues an incremental index update. Unchanged saves and revisions do not invalidate unrelated results. Queries use at most 24 distinctive source terms, 300 text candidates, and 100 taxonomy candidates. These deliberate bounds suit typical hosting; very large sites should benchmark their workload. No full content scan runs on ordinary reader page views.
 
@@ -64,6 +64,11 @@ Use `rlic_post_types` to select public post types and `rlic_stopwords` to add la
 Deactivation stops the background index jobs. The plugin retains its local index, settings, and editorial choices so reinstalling or rolling back does not destroy your work. Removal instructions for administrators are in the repository README.
 
 == Changelog ==
+
+= 2.2.0 =
+* Field-normalized BM25F, informative title/rare-term retrieval, language isolation and duplicate suppression.
+* Stored matching explanations and local NDCG/precision evaluation through WP-CLI.
+* Multilingual real-WordPress quality regressions run in every CI matrix job.
 
 = 2.1.0 =
 * Persist recommendation IDs and refresh in the background; cache misses never trigger reader-side scoring.

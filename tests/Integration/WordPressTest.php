@@ -458,6 +458,54 @@ final class WordPressTest extends TestCase
         $this->assertSame($before, $this->store->get($this->source));
     }
 
+    public function testLanguageIsolationAndCurrentOverrides(): void
+    {
+        $foreign = $this->post('Solar battery storage installation', 'Solar panels and battery storage electricity.', ['meta_input' => ['_rlic_language' => 'fr']]);
+        $this->drain();
+        $this->assertNotContains($foreign, wp_list_pluck($this->recommendations->get($this->source, 'automatic', 12), 'ID'));
+        update_post_meta($this->related, '_rlic_language', 'fr');
+        // Current explicit language authority beats an older stored result before the worker runs.
+        $this->assertNotContains($this->related, wp_list_pluck($this->recommendations->get($this->source, 'automatic', 12), 'ID'));
+        update_post_meta($this->source, '_rlic_manual', [$foreign]);
+        $this->assertSame($foreign, $this->recommendations->get($this->source, 'manual')[0]->ID);
+    }
+
+    public function testInformativeTitlesAndFormerlyEmptySourcesRefresh(): void
+    {
+        $words = implode(' ', array_map(static function ($id) { return 'boilerplate' . $id; }, range(1, 100)));
+        $source = $this->post('Woodland irrigation planning', str_repeat($words . ' ', 10));
+        $target = $this->post('Planning woodland irrigation', 'Water management for woodland irrigation and trees.');
+        $this->drain();
+        $this->assertSame($target, $this->recommendations->get($source, 'automatic')[0]->ID);
+        $single = $this->post('Quasartelescope', '');
+        $this->drain();
+        $this->assertSame([], $this->recommendations->get($single, 'automatic'));
+        $new = $this->post('Quasartelescope observatory', 'Quasartelescope observation equipment.');
+        $this->drain();
+        $this->assertSame($new, $this->recommendations->get($single, 'automatic')[0]->ID);
+    }
+
+    public function testPrivacyChangeDuringTokenizationIsRejectedAcrossConnections(): void
+    {
+        global $wpdb;
+        $other = new wpdb(DB_USER, DB_PASSWORD, DB_NAME, DB_HOST);
+        $changed = false;
+        $id = $this->source;
+        $interleave = static function ($sql) use ($wpdb, $other, $id, &$changed) {
+            if (!$changed && strpos($sql, "SELECT * FROM {$wpdb->posts} WHERE ID=$id FOR UPDATE") === 0) {
+                $changed = true;
+                $other->update($wpdb->posts, ['post_status' => 'private'], ['ID' => $id]);
+            }
+            return $sql;
+        };
+        add_filter('query', $interleave);
+        try { $this->assertFalse($this->index->update($id, true)); }
+        finally { remove_filter('query', $interleave); $other->close(); clean_post_cache($id); }
+        $this->assertTrue($changed);
+        $this->assertSame('private', get_post_status($id));
+        $this->assertSame([], $this->recommendations->get($id));
+    }
+
     private function drain(): void
     {
         for ($i = 0; $i < 20; $i++) {

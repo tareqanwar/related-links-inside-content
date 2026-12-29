@@ -51,11 +51,10 @@ final class Recommendations
             return true;
         }
         $stats = $this->index->statistics();
-        $matches = $this->index->matches($id);
-        $scores = [];
-        foreach ($matches['documents'] as $candidate => $document) {
-            $scores[$candidate] = $this->ranker->score($matches['query'], $document['terms'], $matches['df'], (int) $stats['count'], (float) $stats['average'], $document['length']);
-        }
+        $matches = $this->index->matches($id, $sourceDocument);
+        $ranked = $this->compute($matches, $stats);
+        $scores = $ranked['scores'];
+        $details = $ranked['details'];
         // A small bounded taxonomy boost supplements lexical matches and supports image-only posts.
         $terms = wp_get_object_terms($id, ['category', 'post_tag']);
         $sourceTerms = is_wp_error($terms) ? [] : array_map(static function ($term) {
@@ -74,14 +73,40 @@ final class Recommendations
                     $candidateTerms[$term->object_id][] = $term->term_taxonomy_id;
                 }
             }
+            $languages = $this->index->languages(array_map('intval', array_keys($candidateTerms)));
             foreach ($candidateTerms as $candidate => $other) {
+                if (($languages[$candidate] ?? '') !== $sourceDocument['language']) { continue; }
                 $intersection = count(array_intersect($sourceTerms, $other));
                 $union = count(array_unique(array_merge($sourceTerms, $other)));
                 $scores[$candidate] = ($scores[$candidate] ?? 0) + 1.5 * $intersection / max(1, $union);
+                $details[$candidate]['taxonomy'] = $intersection;
             }
         }
         unset($scores[$id]);
-        return $this->store->put($id, $sourceDocument['content_hash'], $scores, (int) $stats['revision']);
+        $ids = $this->ranker->order($scores, [], 'automatic', 60);
+        $ids = $this->ranker->diversify($ids, $this->index->signatures($ids));
+        $scores = array_intersect_key($scores, array_fill_keys($ids, true));
+        return $this->store->put($id, $sourceDocument['content_hash'], $scores, (int) $stats['revision'], $details);
+    }
+
+    public function compute(array $matches, array $stats): array
+    {
+        $scores = $details = [];
+        foreach ($matches['documents'] as $candidate => $document) {
+            $scores[$candidate] = $this->ranker->scoreFields($matches['query'], $document['fields'], $matches['df'], (int) $stats['count'], $stats['averages'], $document['lengths'], $matches['titles']);
+            $overlap = [];
+            foreach ($matches['query'] as $term => $weight) {
+                if (!empty($document['fields']['title'][$term]) || !empty($document['fields']['excerpt'][$term]) || !empty($document['fields']['body'][$term])) { $overlap[] = $term; }
+            }
+            $details[$candidate] = ['terms' => array_slice($overlap, 0, 6), 'title' => count(array_intersect(array_keys($matches['titles']), array_keys(array_filter($document['fields']['title'])))), 'taxonomy' => 0];
+        }
+        return ['scores' => $scores, 'details' => $details];
+    }
+
+    public function explanations(int $id): array
+    {
+        $row = $this->store->get($id);
+        return $row ? ($row['details'] ?? []) : [];
     }
 
     public function get(int $id, string $mode = 'hybrid', int $limit = 3): array
@@ -90,20 +115,25 @@ final class Recommendations
             return [];
         }
         $scores = 'manual' === $mode ? [] : $this->scores($id);
+        $row = 'manual' === $mode ? null : $this->store->get($id);
+        $fallbackLanguage = Language::normalize(get_locale()) ?: 'en';
+        $sourceLanguage = Index::language(get_post($id), !empty($row['source_language']) ? $row['source_language'] : $fallbackLanguage);
+        $manual = $this->manual($id);
         // Sort and discard zero-score candidates before hydrating any WordPress posts.
-        $ids = $this->ranker->order($scores, $this->manual($id), $mode, 60);
+        $ids = $this->ranker->order($scores, $manual, $mode, 60);
         $result = [];
         $limit = max(1, min(12, $limit));
         foreach (array_chunk($ids, 24) as $chunk) {
             $query = new \WP_Query(['post__in' => $chunk, 'post_type' => Index::types(), 'post_status' => 'publish',
                 'has_password' => false, 'posts_per_page' => count($chunk), 'no_found_rows' => true,
                 'update_post_term_cache' => false, 'orderby' => 'post__in']);
+            $languages = $this->index->languages($chunk);
             $posts = [];
             foreach ($query->posts as $post) {
                 $posts[$post->ID] = $post;
             }
             foreach ($chunk as $candidate) {
-                if ($candidate !== $id && isset($posts[$candidate]) && Index::eligible($posts[$candidate])) {
+                if ($candidate !== $id && isset($posts[$candidate]) && Index::eligible($posts[$candidate]) && (('automatic' !== $mode && in_array($candidate, $manual, true)) || Index::language($posts[$candidate], !empty($languages[$candidate]) ? $languages[$candidate] : $fallbackLanguage) === $sourceLanguage)) {
                     $result[] = $posts[$candidate];
                     if (count($result) >= $limit) {
                         return $result;

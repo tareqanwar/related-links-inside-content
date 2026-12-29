@@ -1,0 +1,251 @@
+{
+  "label_author": "Synthetic acceptance rubric authored during development; not human ratings on a production site. Grades: direct useful follow-up=3; adjacent useful topic=2; unrelated, wrong language or redundant duplicate=0.",
+  "queries": [
+    {
+      "key": "solar",
+      "language": "en",
+      "title": "Home solar battery storage",
+      "body": "Solar panels generate electricity during daylight. A home battery stores surplus electricity for overnight use. Choose storage capacity for household energy consumption.",
+      "candidates": [
+        {
+          "key": "direct",
+          "title": "Sizing a home solar battery",
+          "body": "Choose solar battery storage capacity from household electricity consumption and overnight demand. Compare usable energy capacity and solar inverter compatibility.",
+          "grade": 3,
+          "language": "en"
+        },
+        {
+          "key": "related",
+          "title": "Cleaning rooftop solar panels",
+          "body": "Cleaning solar panels removes dust and improves electricity generation. Safe roof access and suitable cleaning tools protect the panel surface.",
+          "grade": 2,
+          "language": "en"
+        },
+        {
+          "key": "unrelated",
+          "title": "Car battery replacement",
+          "body": "A car starter battery supplies engine cranking current. Check vehicle terminals and replace a failing automotive battery.",
+          "grade": 0,
+          "language": "en"
+        },
+        {
+          "key": "duplicate",
+          "title": "Sizing a home solar battery",
+          "body": "Choose solar battery storage capacity from household electricity consumption and overnight demand. Compare usable energy capacity and solar inverter compatibility.",
+          "grade": 0,
+          "language": "en"
+        }
+      ]
+    },
+    {
+      "key": "compost",
+      "language": "en",
+      "title": "Composting kitchen scraps in the garden",
+      "body": "Kitchen vegetable scraps become compost for garden soil. Balance green scraps with dry leaves and control moisture to keep a compost pile healthy.",
+      "candidates": [
+        {
+          "key": "direct",
+          "title": "Balancing kitchen compost ingredients",
+          "body": "Mix vegetable scraps and dry leaves in a garden compost pile. Balanced moisture and air help decomposition produce healthy soil.",
+          "grade": 3,
+          "language": "en"
+        },
+        {
+          "key": "related",
+          "title": "Using compost for garden vegetables",
+          "body": "Apply mature compost to vegetable garden soil before planting. Organic matter improves soil structure and supports healthy roots.",
+          "grade": 2,
+          "language": "en"
+        },
+        {
+          "key": "unrelated",
+          "title": "Baking a chocolate layer cake",
+          "body": "Mix flour cocoa sugar and butter before baking a chocolate cake. Cool the cake before adding frosting.",
+          "grade": 0,
+          "language": "en"
+        }
+      ]
+    },
+    {
+      "key": "portrait",
+      "language": "en",
+      "title": "Low light portrait photography",
+      "body": "Portrait photography in low light needs a suitable aperture and shutter speed. Choose a lens and camera settings that balance exposure with sharp portraits.",
+      "candidates": [
+        {
+          "key": "direct",
+          "title": "Camera settings for low light portraits",
+          "body": "Use a wide aperture and suitable shutter speed for portrait photography in low light. A bright lens helps preserve exposure and sharpness.",
+          "grade": 3,
+          "language": "en"
+        },
+        {
+          "key": "related",
+          "title": "Choosing a portrait photography lens",
+          "body": "A portrait lens controls perspective and background blur. Compare focal length aperture and working distance when choosing camera equipment.",
+          "grade": 2,
+          "language": "en"
+        },
+        {
+          "key": "unrelated",
+          "title": "Painting a watercolor landscape",
+          "body": "Watercolor pigment spreads across wet paper. Practice washes and color mixing before painting distant mountains.",
+          "grade": 0,
+          "language": "en"
+        }
+      ]
+    },
+    {
+      "key": "bread",
+      "language": "en",
+      "title": "Sourdough bread fermentation timing",
+      "body": "Sourdough bread dough needs controlled fermentation before baking. Starter strength and dough temperature determine when fermentation is complete.",
+      "candidates": [
+        {
+          "key": "direct",
+          "title": "Timing sourdough dough fermentation",
+          "body": "Watch sourdough bread dough volume and temperature during fermentation. A healthy starter and consistent timing prepare the dough for baking.",
+          "grade": 3,
+          "language": "en"
+        },
+        {
+          "key": "related",
+          "title": "Maintaining a sourdough starter",
+          "body": "Feed a sourdough starter with flour and water. Consistent feeding and temperature keep the starter healthy for bread baking.",
+          "grade": 2,
+          "language": "en"
+        },
+        {
+          "key": "unrelated",
+          "title": "Preparing garden seed trays",
+          "body": "Fill seed trays with growing mix and plant vegetable seeds. Keep the soil moist until the seedlings emerge.",
+          "grade": 0,
+          "language": "en"
+        },
+        {
+          "key": "duplicate",
+          "title": "Timing sourdough dough fermentation",
+          "body": "Watch sourdough bread dough volume and temperature during fermentation. A healthy starter and consistent timing prepare the dough for baking.",
+          "grade": 0,
+          "language": "en"
+        }
+      ]
+    },
+    {
+      "key": "trail",
+      "language": "en",
+      "title": "Preparing a hiking backpack for rain",
+      "body": "Hiking in rain needs waterproof backpack protection and suitable clothing. Pack shelter and navigation equipment for a wet mountain trail.",
+      "candidates": [
+        {
+          "key": "direct",
+          "title": "Waterproof packing for rainy hiking",
+          "body": "Protect a hiking backpack from rain with waterproof bags and a suitable cover. Keep shelter clothing and navigation equipment dry on the trail.",
+          "grade": 3,
+          "language": "en"
+        },
+        {
+          "key": "related",
+          "title": "Choosing mountain hiking boots",
+          "body": "Mountain hiking boots need good traction and a comfortable fit. Choose footwear for the trail surface and expected weather.",
+          "grade": 2,
+          "language": "en"
+        },
+        {
+          "key": "unrelated",
+          "title": "Bicycle brake maintenance",
+          "body": "Check bicycle brake pads and cable tension. Replace worn brake components before cycling in traffic.",
+          "grade": 0,
+          "language": "en"
+        }
+      ]
+    },
+    {
+      "key": "coffee",
+      "language": "en",
+      "title": "Espresso grinder adjustment and extraction",
+      "body": "Espresso extraction depends on the coffee grinder setting and brewing time. Adjust the grind to balance coffee flavour and consistent espresso flow.",
+      "candidates": [
+        {
+          "key": "direct",
+          "title": "Adjusting an espresso grinder",
+          "body": "Change the coffee grinder setting to control espresso extraction and brewing time. Small grind adjustments help balance flavour and flow.",
+          "grade": 3,
+          "language": "en"
+        },
+        {
+          "key": "related",
+          "title": "Roasting coffee beans for espresso",
+          "body": "Roasting coffee beans develops flavour for espresso brewing. Roast level changes sweetness acidity and the taste of a prepared coffee.",
+          "grade": 2,
+          "language": "en"
+        },
+        {
+          "key": "unrelated",
+          "title": "Knitting a wool sweater",
+          "body": "Choose yarn and needles for a wool sweater pattern. Check stitch tension before knitting the garment.",
+          "grade": 0,
+          "language": "en"
+        }
+      ]
+    },
+    {
+      "key": "french",
+      "language": "fr",
+      "title": "Stockage de batterie solaire pour la maison",
+      "body": "Les panneaux solaires produisent de l electricite. Une batterie solaire permet le stockage pour la maison et les besoins pendant la nuit.",
+      "candidates": [
+        {
+          "key": "direct",
+          "title": "Choisir une batterie solaire pour la maison",
+          "body": "Une batterie solaire offre le stockage de l electricite pour la maison. Les panneaux et la capacite doivent correspondre aux besoins pendant la nuit.",
+          "grade": 3,
+          "language": "fr"
+        },
+        {
+          "key": "related",
+          "title": "Nettoyer les panneaux solaires",
+          "body": "Les panneaux solaires doivent rester propres pour produire de l electricite. Le nettoyage et les outils adaptes protegent la surface des panneaux.",
+          "grade": 2,
+          "language": "fr"
+        },
+        {
+          "key": "unrelated",
+          "title": "Stockage de batterie solaire pour la maison",
+          "body": "Les panneaux solaires produisent de l electricite. Une batterie solaire permet le stockage pour la maison et les besoins pendant la nuit.",
+          "grade": 0,
+          "language": "en"
+        }
+      ]
+    },
+    {
+      "key": "bengali",
+      "language": "bn",
+      "title": "বাগানে সবজির জন্য কম্পোস্ট তৈরি",
+      "body": "বাগানের সবজির জন্য রান্নাঘরের বর্জ্য থেকে কম্পোস্ট তৈরি করা হয়। শুকনো পাতা এবং সবুজ উপাদানের সঙ্গে আর্দ্রতা ঠিক রাখলে মাটির গুণ ভালো হয়।",
+      "candidates": [
+        {
+          "key": "direct",
+          "title": "সবজির বাগানে কম্পোস্টের উপাদান",
+          "body": "রান্নাঘরের বর্জ্য এবং শুকনো পাতা মিশিয়ে কম্পোস্ট তৈরি করা যায়। বাগানের সবজির জন্য আর্দ্রতা ঠিক রাখা এবং উপাদানের ভারসাম্য জরুরি।",
+          "grade": 3,
+          "language": "bn"
+        },
+        {
+          "key": "related",
+          "title": "কম্পোস্ট দিয়ে সবজির মাটি উন্নত করা",
+          "body": "সবজির বাগানে পচা কম্পোস্ট ব্যবহার করলে মাটির গুণ ভালো হয়। ভালো মাটিতে গাছের শিকড় সুস্থ থাকে।",
+          "grade": 2,
+          "language": "bn"
+        },
+        {
+          "key": "unrelated",
+          "title": "ক্যামেরায় রাতের ছবি তোলা",
+          "body": "রাতে ছবি তোলার সময় ক্যামেরার আলো এবং লেন্সের সেটিং ঠিক করতে হয়। পরিষ্কার ছবির জন্য ক্যামেরা স্থির রাখুন।",
+          "grade": 0,
+          "language": "bn"
+        }
+      ]
+    }
+  ]
+}

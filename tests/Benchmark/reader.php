@@ -30,6 +30,7 @@ $topics = [
 ];
 $tokenizer = new RLIC\Tokenizer();
 $newEngine = defined('RLIC_SCHEMA');
+$fieldEngine = $newEngine && (int) RLIC_SCHEMA >= 3;
 $queue = $newEngine ? new RLIC\Queue($wpdb, 'time') : null;
 $store = $newEngine ? new RLIC\Store($wpdb) : null;
 $documentsTable = $wpdb->prefix . 'rlic_documents';
@@ -52,16 +53,18 @@ foreach ([1000, 10000, 100000] as $size) {
             $terms = $tokenizer->document($title, $excerpt, $body);
             $postValues[] = '(%d,1,%s,%s,%s,%s,%s,\'publish\',\'closed\',\'closed\',\'\',%s,\'\',\'\',%s,%s,\'\',0,%s,0,\'post\',\'\',0)';
             array_push($postArgs, $id, '2026-01-01 00:00:00', '2026-01-01 00:00:00', $body, $title, $excerpt, 'rlic-bench-' . $id, '2026-01-01 00:00:00', '2026-01-01 00:00:00', 'https://example.test/?p=' . $id);
-            $docValues[] = $newEngine ? '(%d,%d,%s,0)' : '(%d,%d)';
+            $features = $fieldEngine ? $tokenizer->fields($title, $excerpt, $body, 'en') : [];
+            $docValues[] = $fieldEngine ? '(%d,%d,%s,0,%d,%d,%d,\'en\',%s)' : ($newEngine ? '(%d,%d,%s,0)' : '(%d,%d)');
             array_push($docArgs, $id, array_sum($terms));
             if ($newEngine) { $docArgs[] = hash('sha256', $title . $body); }
-            foreach ($terms as $term => $frequency) { $termValues[] = '(%s,%d,%d)'; array_push($termArgs, $term, $id, $frequency); }
+            if ($fieldEngine) { array_push($docArgs, $features['lengths']['title'], $features['lengths']['excerpt'], $features['lengths']['body'], wp_json_encode($features['signature'])); }
+            foreach ($terms as $term => $frequency) { $termValues[] = $fieldEngine ? '(%s,%d,%d,%d,%d,%d)' : '(%s,%d,%d)'; array_push($termArgs, $term, $id, $frequency); if ($fieldEngine) { foreach (['title', 'excerpt', 'body'] as $field) { $termArgs[] = $features['fields'][$field][$term] ?? 0; } } }
         }
         $wpdb->query('START TRANSACTION');
         $queries = [
             $wpdb->prepare("INSERT INTO {$wpdb->posts} (ID,post_author,post_date,post_date_gmt,post_content,post_title,post_excerpt,post_status,comment_status,ping_status,post_password,post_name,to_ping,pinged,post_modified,post_modified_gmt,post_content_filtered,post_parent,guid,menu_order,post_type,post_mime_type,comment_count) VALUES " . implode(',', $postValues), $postArgs),
-            $wpdb->prepare("INSERT INTO $documentsTable (" . ($newEngine ? "post_id,length,content_hash,dirty" : "post_id,length") . ") VALUES " . implode(',', $docValues), $docArgs),
-            $wpdb->prepare("INSERT INTO $termsTable (term,post_id,frequency) VALUES " . implode(',', $termValues), $termArgs)
+            $wpdb->prepare("INSERT INTO $documentsTable (" . ($newEngine ? ($fieldEngine ? "post_id,length,content_hash,dirty,title_length,excerpt_length,body_length,language,signature" : "post_id,length,content_hash,dirty") : "post_id,length") . ") VALUES " . implode(',', $docValues), $docArgs),
+            $wpdb->prepare("INSERT INTO $termsTable (" . ($fieldEngine ? "term,post_id,frequency,title_frequency,excerpt_frequency,body_frequency" : "term,post_id,frequency") . ") VALUES " . implode(',', $termValues), $termArgs)
         ];
         foreach ($queries as $query) { if (false === $wpdb->query($query)) { $wpdb->query('ROLLBACK'); throw new RuntimeException('Benchmark seeding failed'); } }
         $wpdb->query('COMMIT');
@@ -73,6 +76,7 @@ foreach ([1000, 10000, 100000] as $size) {
         $wpdb->query("INSERT INTO {$wpdb->prefix}rlic_vocabulary (term,documents) SELECT term,COUNT(*) FROM $termsTable GROUP BY term");
         $wpdb->query("UPDATE {$wpdb->prefix}rlic_corpus SET documents=$size,total_length=(SELECT SUM(length) FROM $documentsTable),revision=revision+1 WHERE id=1");
     }
+    if ($fieldEngine) { $wpdb->query("UPDATE {$wpdb->prefix}rlic_corpus SET field_documents=$size,total_title=(SELECT SUM(title_length) FROM $documentsTable),total_excerpt=(SELECT SUM(excerpt_length) FROM $documentsTable),total_body=(SELECT SUM(body_length) FROM $documentsTable) WHERE id=1"); }
     $index = $newEngine ? new RLIC\Index($wpdb, $tokenizer, $queue, $store) : new RLIC\Index($wpdb, $tokenizer);
     $recommendations = $newEngine ? new RLIC\Recommendations($index, new RLIC\Ranker(), $store, $queue) : new RLIC\Recommendations($index, new RLIC\Ranker());
     $background = [];

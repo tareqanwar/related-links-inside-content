@@ -1,0 +1,10 @@
+{
+    "version": "2.2.0",
+    "corpus_posts": 100000,
+    "sample_documents": 100,
+    "seconds": 2.151,
+    "documents_per_second": 46.49,
+    "queries": 2103,
+    "peak_php_bytes": 54591488,
+    "scope": "actual synchronous index adapter, forced full reindex of 100 existing synthetic documents; includes invalidation\/fanout, excludes processing queued recommendation refreshes and WordPress bootstrap"
+}

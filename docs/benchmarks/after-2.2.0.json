@@ -1,0 +1,94 @@
+{
+    "version": "2.2.0",
+    "php": "8.5.9",
+    "wordpress": "7.2",
+    "database": "10.11.14",
+    "fixture": "deterministic-v1: 20 domains \u00d7 5 subtopics, 150 body tokens, title/excerpt weights, unique case IDs; no taxonomy terms",
+    "workload": "20 distinct sources; plugin get(automatic,3), cold PHP object/result cache then warm result; excludes HTTP/bootstrap/page cache; database buffer not flushed",
+    "sizes": {
+        "1000": {
+            "rows": 1000,
+            "postings": 16000,
+            "cold": {
+                "p50_ms": 5.553,
+                "p95_ms": 6.15,
+                "min_ms": 5.095,
+                "max_ms": 6.511,
+                "median_queries": 8,
+                "max_queries": 8,
+                "results_min": 3,
+                "results_max": 3
+            },
+            "warm": {
+                "p50_ms": 5.533,
+                "p95_ms": 7.312,
+                "min_ms": 5.22,
+                "max_ms": 8.59,
+                "median_queries": 8,
+                "max_queries": 8,
+                "results_min": 3,
+                "results_max": 3
+            },
+            "peak_php_bytes": 56688640,
+            "elapsed_seconds": 1.51,
+            "background_refresh_p50_ms": 23.065,
+            "background_refresh_p95_ms": 27.865
+        },
+        "10000": {
+            "rows": 10000,
+            "postings": 160000,
+            "cold": {
+                "p50_ms": 5.764,
+                "p95_ms": 8.645,
+                "min_ms": 5.178,
+                "max_ms": 9.569,
+                "median_queries": 8,
+                "max_queries": 8,
+                "results_min": 3,
+                "results_max": 3
+            },
+            "warm": {
+                "p50_ms": 5.587,
+                "p95_ms": 6.726,
+                "min_ms": 4.731,
+                "max_ms": 6.775,
+                "median_queries": 8,
+                "max_queries": 8,
+                "results_min": 3,
+                "results_max": 3
+            },
+            "peak_php_bytes": 58785792,
+            "elapsed_seconds": 9.46,
+            "background_refresh_p50_ms": 53.282,
+            "background_refresh_p95_ms": 57.212
+        },
+        "100000": {
+            "rows": 100000,
+            "postings": 1600000,
+            "cold": {
+                "p50_ms": 7.473,
+                "p95_ms": 10.297,
+                "min_ms": 6.615,
+                "max_ms": 15.66,
+                "median_queries": 8,
+                "max_queries": 8,
+                "results_min": 3,
+                "results_max": 3
+            },
+            "warm": {
+                "p50_ms": 6.871,
+                "p95_ms": 10.566,
+                "min_ms": 6.375,
+                "max_ms": 10.968,
+                "median_queries": 8,
+                "max_queries": 8,
+                "results_min": 3,
+                "results_max": 3
+            },
+            "peak_php_bytes": 60882944,
+            "elapsed_seconds": 96.79,
+            "background_refresh_p50_ms": 854.123,
+            "background_refresh_p95_ms": 1135.147
+        }
+    }
+}

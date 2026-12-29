@@ -28,6 +28,8 @@ final class Plugin
         }
         add_action('rlic_index_batch', [$this->worker, 'run']);
         add_action('wp_after_insert_post', [$this->index, 'request']);
+        add_action('pll_save_post', [$this->index, 'request'], 30);
+        add_action('wpml_set_element_language_details', function ($args) { if (is_array($args) && !empty($args['element_id']) && strpos($args['element_type'] ?? '', 'post') === 0) { $this->index->request((int) $args['element_id']); } }, 100);
         add_action('deleted_post', function ($id, $post) {
             if ($post && in_array($post->post_type, Index::types(), true)) {
                 $this->queue->enqueue((int) $id);
@@ -38,7 +40,7 @@ final class Plugin
         });
         foreach (['added_post_meta', 'updated_post_meta', 'deleted_post_meta'] as $hook) {
             add_action($hook, function ($meta_id, $post_id, $key) {
-                if ('_rlic_exclude' === $key) {
+                if (in_array($key, ['_rlic_exclude', '_rlic_language'], true)) {
                     $this->index->request((int) $post_id);
                 }
             }, 10, 3);
