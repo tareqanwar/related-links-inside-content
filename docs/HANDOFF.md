@@ -2,7 +2,7 @@
 
 Owner, sole writer and publisher: this Codex session. No subagents or other writers. Active branch: master. The isolated phase3 checkout has been merged, preserving both parents' assertions. User authorized all eight improvements, push/publication, discovery metadata and popular-editor support, specifically Classic Editor.
 
-Current state: P1/2.1 and P2/2.2 accepted and published on GitHub. P3/2.3 implementation and local acceptance complete; final exact-candidate CI/GitHub publication pending. WordPress.org remains blocked by missing SVN authentication (E215004). Its public API still reports 1.01 as of 2026-12-29. Do not repeat authentication attempts without new access.
+Current state: all three phases accepted and published on GitHub, latest v2.3.0 at 79589a7f6ea83661df9eb3ef0673dbeec68035c8. Exact-candidate CI 52624869742 passed all four jobs and 18 browser flows; release 52625212730 succeeded. Downloaded public ZIP matches both local/CI packages and staged SVN trees. WordPress.org remains blocked by missing SVN authentication (E215004). Its public API still reports 1.01 as of 2026-12-29. Do not repeat authentication attempts without new access.
 
 ## Plan and delivered outcomes
 
@@ -36,12 +36,14 @@ Each phase's release destination is GitHub plus WordPress.org; directory publica
 |2.0.0|a1cf435b9e4e08d20aebd82d20983b5b8ec2e8f3|52600416282 passed|Published; ZIP d82c45e547fe2e7b6e00bcbf73ed31ec6041453dd859e4e642e3e737135c7e8e|
 |2.1.0|125f2454bc12230954cf1d0027ddd6b11c19ae85|52610835190 all4jobs passed|Release52611342663; ZIP d62d9ce673dc8f5b78c09cdc7ed40cf04a4c20c9869a9ee6b9f0377412469464|
 |2.2.0|ae5d4b7c96ac353a888c808ef6147620ddab00dd|52616892463 all4jobs passed|Release52617435897; ZIP b40fb40aa3ed2a82fca7d2acdad2f78605ce860cf5e3902009bede36dd445bfe|
-|2.3.0|Final candidate pending|Pending|Pending; directory blocked independently|
+|2.3.0|79589a7f6ea83661df9eb3ef0673dbeec68035c8|52624869742 all 4 jobs /18 browser flows passed|Release52625212730; public ZIP 5439cdcf0c56bf7d279e53dfcef34ae69aa8cb9d307930efd5b3b396469a554f byte-verified; directory blocked|
 
 P3 runs 52621677799/52622601036 passed all PHP/operator checks but exposed browser synchronization assumptions: static reader responses cannot mutate after background completion, and admin scripts must hydrate before API globals are read. Concurrent local reproduction replaced loopback-clock assumptions with the real bounded worker between phases, retaining link/count/spacing/privacy assertions and timing bounds. A stale-layout recovery regression covers subsequent reader requests. The Cron bridge explicitly accepts zero arguments; both Core-style empty-array dispatch and ordinary action dispatch pass. User-owned engineering-quality/Playwright skills record verified lessons and validate.
 
 ## Environment and next action
 
-Only task-owned local resources were changed: MariaDB container rlic-acceptance-db-20261229, loopback 19326, final 512MiB limit /64MiB InnoDB buffer; PHP server 18892 with PHP_CLI_SERVER_WORKERS=4. Earlier sparse benchmarks used 256MiB. The original 256MiB full-graph setup OOM-killed near 91k lists; final capacity evidence reran from an empty owned fixture with the changed limit disclosed. Other containers remain untouched. Browser, integration, benchmark and quality fixtures have separate owned prefixes; no live user data is involved.
+Only task-owned local resources were changed: MariaDB container rlic-acceptance-db-20261229, loopback 19326, final 512MiB limit /64MiB InnoDB buffer; PHP server 18892 with PHP_CLI_SERVER_WORKERS=4. Earlier sparse benchmarks used 256MiB. The original 256MiB full-graph setup OOM-killed near 91k lists; final capacity evidence reran from an empty owned fixture with the changed limit disclosed. All task-owned PHP server processes and the MariaDB container were stopped after verifying an empty ready-work queue; fixtures/storage are retained. Other containers remain untouched. Restart only the owned container with `docker start rlic-acceptance-db-20261229` for local reproduction. Browser, integration, benchmark and quality fixtures have separate owned prefixes; no live user data is involved.
 
-Next: finish exact-candidate matrix/browser/packaging/checker CI, publish v2.3.0 through the existing release workflow, verify the public ZIP digest, and record receipt. WordPress.org requires valid SVN authentication: commit only the verified trunk/tags/2.3.0 staging, complete release confirmation if required, then verify directory version and downloaded bytes. Do not claim directory tags or update are live until then.
+GitHub publication and byte verification are complete. `.local/release-state.json` contains the current receipt; the prior 2.0 receipt is retained separately. WordPress.org requires valid SVN authentication: commit only the verified trunk/tags/2.3.0 staging, complete release confirmation if required, then verify directory version and downloaded bytes. Do not claim directory tags or update are live until then.
+
+This receipt-only documentation update adds no executable behavior. The exact released runtime already passed all required integration/browser gates; no no-op integration test was added. The ordinary verification workflow still runs on the receipt commit.
