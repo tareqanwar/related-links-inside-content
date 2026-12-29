@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Build a deterministic, runtime-only WordPress installation archive."""
+import re
 from pathlib import Path
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 root = Path(__file__).resolve().parents[1]
-destination = root / 'dist' / 'related-links-inside-content-2.0.0.zip'
+version = re.search(r'\* Version: ([0-9]+\.[0-9]+\.[0-9]+)', (root / 'rlic.php').read_text()).group(1)
+assert f'Stable tag: {version}' in (root / 'readme.txt').read_text()
+destination = root / 'dist' / f'related-links-inside-content-{version}.zip'
 files = [root / name for name in ['rlic.php', 'readme.txt', 'LICENSE']]
 files += sorted((root / 'includes').rglob('*.php'))
 files += sorted(path for path in (root / 'assets').rglob('*') if path.is_file())

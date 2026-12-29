@@ -5,7 +5,6 @@ namespace RLIC;
 /** Pure BM25 scorer; corpus statistics come from the local inverted index. */
 final class Ranker
 {
-
     public function score(array $query, array $terms, array $documentFrequency, int $documents, float $averageLength, int $length): float
     {
         if ($documents < 1 || $averageLength <= 0 || $length < 1) {
@@ -40,6 +39,6 @@ final class Ranker
             return $score > 0;
         })));
         $ids = 'manual' === $mode ? $manual : ('automatic' === $mode ? $automatic : array_merge($manual, $automatic));
-        return array_slice(array_values(array_unique($ids)), 0, max(1, min(12, $limit)));
+        return array_slice(array_values(array_unique($ids)), 0, max(1, min(60, $limit)));
     }
 }

@@ -9,6 +9,11 @@ if command -v wp >/dev/null 2>&1; then
 else
   php .local/wp-cli.phar eval-file tests/browser-fixture.php --path="$RLIC_WP_PATH" > .local/browser-fixture.json
 fi
+if command -v wp >/dev/null 2>&1; then
+  wp rlic process --path="$RLIC_WP_PATH" --limit=5000 --seconds=60 > .local/browser-index.json
+else
+  php .local/wp-cli.phar rlic process --path="$RLIC_WP_PATH" --limit=5000 --seconds=60 > .local/browser-index.json
+fi
 python3 - <<'PY'
 from pathlib import Path
 import json

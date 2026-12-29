@@ -4,7 +4,7 @@
  * Plugin Name: Related Links Inside Content
  * Plugin URI: https://wordpress.org/plugins/related-links-inside-content/
  * Description: Relevant internal links with private local content matching, manual curation, and a block editor block.
- * Version: 2.0.0
+ * Version: 2.1.0
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Tareq Anwar
@@ -15,17 +15,24 @@
  */
 
 defined('ABSPATH') || exit;
-define('RLIC_VERSION', '2.0.0');
+define('RLIC_VERSION', '2.1.0');
 define('RLIC_FILE', __FILE__);
-foreach (['Tokenizer', 'Ranker', 'Index', 'Recommendations', 'Plugin'] as $rlic_class) {
+define('RLIC_SCHEMA', '2');
+foreach (['Tokenizer', 'Ranker', 'Queue', 'Store', 'Index', 'Recommendations', 'Worker', 'Commands', 'Plugin'] as $rlic_class) {
     require_once __DIR__ . '/includes/' . $rlic_class . '.php';
 }
 add_action('plugins_loaded', static function () {
     global $wpdb;
     $tokenizer = new \RLIC\Tokenizer((array) apply_filters('rlic_stopwords', []));
-    $index = new \RLIC\Index($wpdb, $tokenizer);
-    $recommendations = new \RLIC\Recommendations($index, new \RLIC\Ranker());
-    (new \RLIC\Plugin($index, $recommendations))->boot();
+    $queue = new \RLIC\Queue($wpdb, 'time');
+    $store = new \RLIC\Store($wpdb);
+    $index = new \RLIC\Index($wpdb, $tokenizer, $queue, $store);
+    $recommendations = new \RLIC\Recommendations($index, new \RLIC\Ranker(), $store, $queue);
+    $worker = new \RLIC\Worker($index, $recommendations, $queue);
+    (new \RLIC\Plugin($index, $recommendations, $queue, $worker))->boot();
+    if (defined('WP_CLI') && WP_CLI) {
+        \WP_CLI::add_command('rlic', new \RLIC\Commands($index, $queue, $worker));
+    }
 });
 register_activation_hook(__FILE__, ['RLIC\\Index', 'install']);
 register_deactivation_hook(__FILE__, static function () {

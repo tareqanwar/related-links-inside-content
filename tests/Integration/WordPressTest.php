@@ -6,6 +6,9 @@ use RLIC\Plugin;
 use RLIC\Ranker;
 use RLIC\Recommendations;
 use RLIC\Tokenizer;
+use RLIC\Queue;
+use RLIC\Store;
+use RLIC\Worker;
 
 /** Runs exclusively against the explicitly configured disposable WordPress database. */
 final class WordPressTest extends TestCase
@@ -13,6 +16,9 @@ final class WordPressTest extends TestCase
     private $index;
     private $recommendations;
     private $plugin;
+    private $queue;
+    private $store;
+    private $worker;
     private $ids = [];
     private $source;
     private $related;
@@ -36,15 +42,19 @@ final class WordPressTest extends TestCase
     protected function setUp(): void
     {
         global $wpdb;
-        $this->index = new Index($wpdb, new Tokenizer());
-        $this->recommendations = new Recommendations($this->index, new Ranker());
-        $this->plugin = new Plugin($this->index, $this->recommendations);
+        $this->queue = new Queue($wpdb, 'time');
+        $this->store = new Store($wpdb);
+        $this->index = new Index($wpdb, new Tokenizer(), $this->queue, $this->store);
+        $this->recommendations = new Recommendations($this->index, new Ranker(), $this->store, $this->queue);
+        $this->worker = new Worker($this->index, $this->recommendations, $this->queue);
+        $this->plugin = new Plugin($this->index, $this->recommendations, $this->queue, $this->worker);
         $this->source = $this->post('Solar panel battery storage', 'Solar panels convert sunlight into electricity. Solar battery storage powers homes overnight.');
         $this->related = $this->post('Solar battery storage installation', 'Solar panels and battery storage improve solar electricity at home.');
         $this->other = $this->post('Chocolate cake baking', 'Butter flour sugar chocolate oven baking dessert.');
         wp_set_current_user(1);
         delete_option('rlic_settings');
         $_POST = [];
+        $this->drain();
     }
     private function post(string $title, string $content = '', array $extra = []): int
     {
@@ -68,10 +78,11 @@ final class WordPressTest extends TestCase
     public function testContentRankingPersistenceAndRefresh(): void
     {
         $automatic = $this->recommendations->get($this->source, 'automatic', 12);
-        $this->assertIsArray(get_transient('rlic_scores_' . $this->source));
+        $this->assertIsArray($this->store->get($this->source));
         $this->assertSame($this->related, $automatic[0]->ID);
         $this->assertNotContains($this->other, wp_list_pluck($automatic, 'ID'));
         wp_update_post(['ID' => $this->related, 'post_content' => 'Chocolate cake.', 'post_title' => 'Baking']);
+        $this->drain();
         $this->assertNotContains($this->related, wp_list_pluck($this->recommendations->get($this->source, 'automatic', 12), 'ID'));
         $this->assertSame([], $this->index->matches(999999)['documents']);
         $this->assertGreaterThanOrEqual(3, $this->index->statistics()['count']);
@@ -183,17 +194,14 @@ final class WordPressTest extends TestCase
         $term = wp_insert_term('Renewable energy ' . $this->source, 'category');
         wp_set_post_categories($this->source, [$term['term_id']]);
         wp_set_post_categories($this->other, [$term['term_id']]);
+        $this->drain();
         $this->assertContains($this->other, wp_list_pluck($this->recommendations->get($this->source, 'automatic', 12), 'ID'));
         wp_delete_term($term['term_id'], 'category');
         $this->index->remove($this->source);
         $this->assertSame([], $this->index->matches($this->source)['query']);
         update_option('rlic_index_cursor', 0);
         update_option('rlic_index_running', 1);
-        update_option('rlic_index_lock', time());
-        $this->index->batch();
-        $this->assertSame(0, (int) get_option('rlic_index_cursor'));
-        update_option('rlic_index_lock', time() - 400);
-        $this->index->batch();
+        $this->drain();
         $this->assertNotEmpty($this->index->matches($this->source)['query']);
         update_option('rlic_index_cursor', PHP_INT_MAX);
         $this->index->batch();
@@ -220,9 +228,10 @@ final class WordPressTest extends TestCase
     {
         global $wpdb;
         Index::install();
-        $this->assertSame(RLIC_VERSION, get_option('rlic_schema'));
+        $this->assertSame(RLIC_SCHEMA, get_option('rlic_schema'));
         $this->assertNotFalse(wp_next_scheduled('rlic_index_batch'));
         $unique = $this->post('zqxvuniqueword', '');
+        $this->drain();
         $this->assertSame([], $this->index->matches($unique)['documents']);
         $this->assertSame('', $this->recommendations->render($unique, 'automatic'));
         $before = $this->index->matches($this->source)['query'];
@@ -232,13 +241,13 @@ final class WordPressTest extends TestCase
         $suppressed = $wpdb->suppress_errors(true);
         add_filter('query', $fault);
         try {
-            $this->assertFalse($this->index->update($this->source));
+            $this->assertFalse($this->index->update($this->source, true));
         } finally {
             remove_filter('query', $fault);
             $wpdb->suppress_errors($suppressed);
         }
         $this->assertSame($before, $this->index->matches($this->source)['query']);
-        $this->assertSame(1, (int) get_option('rlic_index_running'));
+        $this->assertNotFalse(wp_next_scheduled('rlic_index_batch'));
         $this->assertTrue($this->index->update($this->source));
         $noTypes = static function () {
             return ['attachment', 'nonexistent'];
@@ -285,6 +294,177 @@ final class WordPressTest extends TestCase
         } finally {
             $wp_filter = $snapshot;
             set_current_screen('front');
+        }
+    }
+    public function testDurableResultsSurviveCacheLossAndReaderNeverScores(): void
+    {
+        global $wpdb;
+        $before = wp_list_pluck($this->recommendations->get($this->source, 'automatic'), 'ID');
+        delete_transient('rlic_scores_' . $this->source);
+        wp_cache_flush();
+        $this->assertSame($before, wp_list_pluck($this->recommendations->get($this->source, 'automatic'), 'ID'));
+        $this->store->remove($this->source);
+        update_post_meta($this->source, '_rlic_manual', [$this->other]);
+        $queries = [];
+        $observe = static function ($sql) use (&$queries) {
+            $queries[] = $sql;
+            return $sql;
+        };
+        add_filter('query', $observe);
+        try {
+            $posts = $this->recommendations->get($this->source);
+        } finally {
+            remove_filter('query', $observe);
+        }
+        $this->assertSame([$this->other], wp_list_pluck($posts, 'ID'));
+        foreach ($queries as $sql) {
+            $this->assertStringNotContainsString($wpdb->prefix . 'rlic_terms', $sql);
+            $this->assertStringNotContainsString($wpdb->prefix . 'rlic_vocabulary', $sql);
+            $this->assertStringNotContainsString($wpdb->prefix . 'rlic_corpus', $sql);
+        }
+        $this->assertGreaterThan(0, $this->queue->status()['pending']);
+        $this->drain();
+        $this->assertSame([$this->other, $this->related], wp_list_pluck($this->recommendations->get($this->source), 'ID'));
+    }
+
+    public function testFinalistsAreBatchLoadedAndVisibilityStillWins(): void
+    {
+        global $wpdb;
+        $scores = [];
+        for ($i = 0; $i < 30; $i++) {
+            $scores[$this->post('Batch candidate ' . $i)] = 100 - $i;
+        }
+        $document = $this->index->document($this->source);
+        $this->assertTrue($this->store->put($this->source, $document['content_hash'], $scores, (int) $this->index->statistics()['revision']));
+        wp_cache_flush();
+        $start = $wpdb->num_queries;
+        $posts = $this->recommendations->get($this->source, 'automatic', 3);
+        $this->assertCount(3, $posts);
+        $this->assertLessThanOrEqual(18, $wpdb->num_queries - $start, 'Reader query count must not scale with all scored candidates.');
+        $ids = array_keys($scores);
+        wp_update_post(['ID' => $ids[0], 'post_status' => 'private']);
+        update_post_meta($ids[1], '_rlic_exclude', '1');
+        $this->assertSame(array_slice($ids, 2, 3), wp_list_pluck($this->recommendations->get($this->source, 'automatic', 3), 'ID'));
+    }
+
+    public function testUnchangedSavesAndRevisionsDoNotFlushRecommendations(): void
+    {
+        $before = $this->store->get($this->source);
+        $this->index->request($this->source);
+        wp_update_post(['ID' => $this->source, 'post_title' => get_the_title($this->source)]);
+        $revision = wp_insert_post(['post_title' => 'Background revision', 'post_type' => 'revision', 'post_status' => 'inherit', 'post_parent' => $this->source]);
+        $this->ids[] = $revision;
+        $result = $this->worker->run(100, 10);
+        $this->assertSame(0, array_sum($result));
+        $this->assertSame($before, $this->store->get($this->source));
+    }
+
+    public function testCorpusStatisticsAndStoredResultsHaveVersionFences(): void
+    {
+        global $wpdb;
+        $before = $this->index->statistics();
+        $document = $this->index->document($this->source);
+        wp_update_post(['ID' => $this->related, 'post_content' => 'Solar battery solar battery updated electricity guide.']);
+        $this->assertTrue($this->index->update($this->related));
+        $this->assertFalse($this->store->put($this->source, $document['content_hash'], [$this->other => 100], (int) $before['revision']));
+        $this->drain();
+        $stats = $this->index->statistics();
+        $actual = $wpdb->get_row("SELECT COUNT(*) AS count,SUM(length) AS total_length FROM {$wpdb->prefix}rlic_documents WHERE content_hash<>''", ARRAY_A);
+        $this->assertSame((int) $actual['count'], (int) $stats['count']);
+        $this->assertSame((int) $actual['total_length'], (int) $stats['total_length']);
+        $actualDf = $wpdb->get_results("SELECT t.term,COUNT(*) AS documents FROM {$wpdb->prefix}rlic_terms t JOIN {$wpdb->prefix}rlic_documents d ON d.post_id=t.post_id WHERE d.content_hash<>'' GROUP BY term ORDER BY term", ARRAY_A);
+        $this->assertSame($actualDf, $wpdb->get_results("SELECT term,documents FROM {$wpdb->prefix}rlic_vocabulary ORDER BY term", ARRAY_A));
+    }
+
+    public function testJobsCoalescePreserveNewerRequestsAndRecoverLeases(): void
+    {
+        global $wpdb;
+        $now = time();
+        $queue = new Queue($wpdb, static function () use (&$now) {
+            return $now;
+        });
+        $queue->enqueue($this->source, 'refresh');
+        $queue->enqueue($this->source, 'refresh');
+        $result = $queue->process(function () use ($queue) {
+            $queue->enqueue($this->source, 'refresh');
+            return true;
+        }, 1);
+        $this->assertSame(1, $result['superseded']);
+        $this->assertSame(1, $queue->status()['pending']);
+        $this->assertSame(1, $queue->process(static function () {
+            return true;
+        }, 1)['completed']);
+        $queue->enqueue($this->source, 'refresh');
+        $wpdb->update($wpdb->prefix . 'rlic_jobs', ['status' => 'running', 'owner' => 'abandoned', 'locked_until' => $now + 120], ['post_id' => $this->source, 'kind' => 'refresh']);
+        $this->assertSame(0, array_sum($queue->process(static function () {
+            return true;
+        }, 1)));
+        $now += 121;
+        $this->assertSame(1, $queue->process(static function () {
+            return true;
+        }, 1)['completed']);
+    }
+
+    public function testRetriesAreBoundedAndErrorDetailsAreSafe(): void
+    {
+        global $wpdb;
+        $now = time();
+        $queue = new Queue($wpdb, static function () use (&$now) {
+            return $now;
+        });
+        $queue->enqueue($this->source, 'refresh');
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $result = $queue->process(static function () {
+                throw new RuntimeException('private-provider-detail-must-not-be-stored');
+            }, 1);
+            $this->assertSame(1, $result['failed']);
+            $now += 1000;
+        }
+        $this->assertSame(1, $queue->status()['failed']);
+        $this->assertStringNotContainsString('private-provider-detail', wp_json_encode($queue->status()));
+        $this->assertSame(1, $queue->retry());
+        $this->assertSame(1, $queue->process(static function () {
+            return true;
+        }, 1)['completed']);
+        wp_set_current_user(0);
+        do_action('rest_api_init');
+        $this->assertSame(401, rest_do_request(new WP_REST_Request('GET', '/rlic/v1/status'))->get_status());
+        wp_set_current_user(1);
+        $this->assertSame(200, rest_do_request(new WP_REST_Request('GET', '/rlic/v1/status'))->get_status());
+    }
+
+    public function testRebuildRepairsAggregatesAndCommitFailureIsNotAcknowledged(): void
+    {
+        global $wpdb;
+        $wpdb->query("UPDATE {$wpdb->prefix}rlic_corpus SET documents=documents+20,total_length=total_length+100");
+        $wpdb->query("UPDATE {$wpdb->prefix}rlic_vocabulary SET documents=documents+20");
+        Index::rebuild();
+        $this->drain();
+        $stats = $this->index->statistics();
+        $this->assertSame((int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}rlic_documents WHERE content_hash<>''"), (int) $stats['count']);
+        $this->assertSame(0, (int) get_option('rlic_rebuild_reconcile'));
+        $before = $this->store->get($this->source);
+        $fault = static function ($sql) {
+            return 'COMMIT' === $sql ? 'INTENTIONALLY INVALID COMMIT' : $sql;
+        };
+        $suppressed = $wpdb->suppress_errors(true);
+        add_filter('query', $fault);
+        try {
+            $this->assertFalse($this->store->put($this->source, $this->index->document($this->source)['content_hash'], [$this->other => 999], (int) $stats['revision']));
+        } finally {
+            remove_filter('query', $fault);
+            $wpdb->suppress_errors($suppressed);
+        }
+        $this->assertSame($before, $this->store->get($this->source));
+    }
+
+    private function drain(): void
+    {
+        for ($i = 0; $i < 20; $i++) {
+            $result = $this->worker->run(500, 30);
+            if (!array_sum($result) && !get_option('rlic_index_running') && !$this->queue->hasReady()) {
+                break;
+            }
         }
     }
     private function goToPost(): void

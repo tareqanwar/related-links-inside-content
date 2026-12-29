@@ -29,6 +29,6 @@ final class RankerTest extends TestCase
         $this->assertSame([4, 9], $ranker->order($scores, [4, 4, 0, -1, 9], 'manual', 12));
         $this->assertSame([4, 9, 7, 3], $ranker->order($scores, [4, 9], 'hybrid', 12));
         $this->assertSame([4], $ranker->order($scores, [4, 9], 'hybrid', 0));
-        $this->assertCount(12, $ranker->order([], range(1, 20), 'manual', 99));
+        $this->assertCount(60, $ranker->order([], range(1, 100), 'manual', 99));
     }
 }

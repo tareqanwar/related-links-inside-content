@@ -31,7 +31,7 @@ jobs:
           coverage: pcov
           tools: composer, wp-cli
       - run: composer install --no-interaction --prefer-dist
-      - run: composer audit && composer lint && php -l rlic.php && node --check assets/block.js && node --check assets/editor.js
+      - run: composer audit && composer lint && php -l rlic.php && node --check assets/block.js && node --check assets/editor.js && node --check assets/status.js
       - name: Prepare disposable WordPress
         env:
           WP_VERSION: ${{ matrix.wordpress }}
@@ -47,6 +47,14 @@ jobs:
           RLIC_WP_PATH: /tmp/rlic-wp
           RLIC_TEST_DISPOSABLE: '1'
         run: composer test
+      - name: Operator CLI acceptance
+        run: |
+          set -euo pipefail
+          wp rlic reindex --path=/tmp/rlic-wp
+          wp rlic process --path=/tmp/rlic-wp --limit=5000 --seconds=60 > /tmp/rlic-process.json
+          wp rlic retry --path=/tmp/rlic-wp
+          wp rlic status --path=/tmp/rlic-wp > /tmp/rlic-status.json
+          python3 -c 'import json; r=json.load(open("/tmp/rlic-status.json")); assert r["jobs"]["failed"]==0 and r["jobs"]["running"]==0 and r["jobs"]["pending"]==0 and not r["scanning"],r'
       - name: Browser acceptance on modern WordPress
         if: matrix.php == '8.5' && matrix.wordpress == '7.2'
         env:
@@ -65,13 +73,13 @@ jobs:
           for attempt in $(seq 1 30); do if curl -fsS http://127.0.0.1:18892/wp-login.php > /dev/null; then break; fi; sleep 1; done
           bash scripts/browser.sh
       - name: Package and validate installation archive
-        run: python3 scripts/package.py && unzip -t dist/related-links-inside-content-2.0.0.zip
+        run: RLIC_ZIP=$(python3 scripts/package.py) && unzip -t "$RLIC_ZIP"
       - name: Official WordPress Plugin Check
         if: matrix.php == '8.5' && matrix.wordpress == '7.2'
         run: |
           set -euo pipefail
           wp plugin install plugin-check --version=2.2.0 --activate --path=/tmp/rlic-wp
-          unzip -q dist/related-links-inside-content-2.0.0.zip -d /tmp/rlic-package
+          unzip -q dist/related-links-inside-content-*.zip -d /tmp/rlic-package
           wp plugin check /tmp/rlic-package/related-links-inside-content --path=/tmp/rlic-wp --mode=update --format=strict-json > output/plugin-check.json
           python3 -c 'import json; r=json.load(open("output/plugin-check.json")); assert not any(x["type"]=="ERROR" for x in r), r; print("Plugin Check: no errors; warnings:", len(r))'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

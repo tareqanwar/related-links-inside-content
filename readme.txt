@@ -4,7 +4,7 @@ Tags: related posts, internal links, related content, content recommendations, g
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.0.0
+Stable tag: 2.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -26,7 +26,7 @@ Help readers discover useful content without sending your articles to an outside
 
 The index weights titles four times, excerpts twice, and body text once. BM25 accounts for term rarity, frequency saturation, and document length. A small shared-taxonomy signal supplements text relevance. The default Uncategorized category is ignored. This is lexical matching, not semantic AI: synonyms and languages without word boundaries may need manual curation. There is no universal best ranking algorithm; evaluate suggestions against your own content.
 
-Indexing runs in recoverable WordPress Cron batches of 20 posts. Published content changes refresh the local index. Queries use at most 24 distinctive source terms, 300 text candidates, and 100 taxonomy candidates. These deliberate bounds suit typical hosting; very large sites should benchmark their workload. No full content scan runs on ordinary reader page views.
+Indexing and recommendation refreshes run in recoverable, deduplicated WordPress Cron jobs with retries and bounded work budgets. Reader requests load durable ranked IDs and never run the scoring engine. Changed published content queues an incremental index update. Unchanged saves and revisions do not invalidate unrelated results. Queries use at most 24 distinctive source terms, 300 text candidates, and 100 taxonomy candidates. These deliberate bounds suit typical hosting; very large sites should benchmark their workload. No full content scan runs on ordinary reader page views.
 
 == Installation ==
 
@@ -64,6 +64,12 @@ Use `rlic_post_types` to select public post types and `rlic_stopwords` to add la
 Deactivation stops the background index jobs. The plugin retains its local index, settings, and editorial choices so reinstalling or rolling back does not destroy your work. Removal instructions for administrators are in the repository README.
 
 == Changelog ==
+
+= 2.1.0 =
+* Persist recommendation IDs and refresh in the background; cache misses never trigger reader-side scoring.
+* Batch destination and taxonomy reads and maintain corpus/term statistics incrementally.
+* Add deduplicated durable jobs, version/lease fences, retries, progress/errors, and WP-CLI operations.
+* Preserve manual selections, public visibility checks, and historic shortcodes.
 
 = 2.0.0 =
 * Add manual, automatic, and hybrid recommendation modes.

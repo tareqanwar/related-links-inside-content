@@ -1,0 +1,88 @@
+{
+    "version": "2.0.0",
+    "php": "8.5.9",
+    "wordpress": "7.2",
+    "database": "10.11.14",
+    "fixture": "deterministic-v1: 20 domains \u00d7 5 subtopics, 150 body tokens, title/excerpt weights, unique case IDs; no taxonomy terms",
+    "workload": "20 distinct sources; plugin get(automatic,3), cold PHP object/result cache then warm result; excludes HTTP/bootstrap/page cache; database buffer not flushed",
+    "sizes": {
+        "1000": {
+            "rows": 1000,
+            "postings": 16000,
+            "cold": {
+                "p50_ms": 397.067,
+                "p95_ms": 455.01,
+                "min_ms": 297.613,
+                "max_ms": 465.053,
+                "median_queries": 613,
+                "max_queries": 613,
+                "results_min": 3,
+                "results_max": 3
+            },
+            "warm": {
+                "p50_ms": 401.668,
+                "p95_ms": 429.477,
+                "min_ms": 328.697,
+                "max_ms": 435.661,
+                "median_queries": 605,
+                "max_queries": 605,
+                "results_min": 3,
+                "results_max": 3
+            },
+            "peak_php_bytes": 56688640,
+            "cumulative_seed_seconds": 16.49
+        },
+        "10000": {
+            "rows": 10000,
+            "postings": 160000,
+            "cold": {
+                "p50_ms": 377.326,
+                "p95_ms": 408.777,
+                "min_ms": 357.365,
+                "max_ms": 435.524,
+                "median_queries": 613,
+                "max_queries": 613,
+                "results_min": 3,
+                "results_max": 3
+            },
+            "warm": {
+                "p50_ms": 322.857,
+                "p95_ms": 348.85,
+                "min_ms": 284.246,
+                "max_ms": 351.996,
+                "median_queries": 605,
+                "max_queries": 605,
+                "results_min": 3,
+                "results_max": 3
+            },
+            "peak_php_bytes": 58785792,
+            "cumulative_seed_seconds": 33.16
+        },
+        "100000": {
+            "rows": 100000,
+            "postings": 1600000,
+            "cold": {
+                "p50_ms": 553.544,
+                "p95_ms": 736.094,
+                "min_ms": 495.516,
+                "max_ms": 741.808,
+                "median_queries": 613,
+                "max_queries": 613,
+                "results_min": 3,
+                "results_max": 3
+            },
+            "warm": {
+                "p50_ms": 280.135,
+                "p95_ms": 347.942,
+                "min_ms": 256.899,
+                "max_ms": 361.955,
+                "median_queries": 605,
+                "max_queries": 605,
+                "results_min": 3,
+                "results_max": 3
+            },
+            "peak_php_bytes": 58785792,
+            "cumulative_seed_seconds": 78.35
+        }
+    }
+}

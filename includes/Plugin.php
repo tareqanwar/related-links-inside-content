@@ -7,31 +7,39 @@ final class Plugin
 {
     private $index;
     private $recommendations;
+    private $queue;
+    private $worker;
 
-    public function __construct(Index $index, Recommendations $recommendations)
+    public function __construct(Index $index, Recommendations $recommendations, Queue $queue, Worker $worker)
     {
         $this->index = $index;
         $this->recommendations = $recommendations;
+        $this->queue = $queue;
+        $this->worker = $worker;
     }
 
     public function boot(): void
     {
-        if (get_option('rlic_schema') !== RLIC_VERSION) {
+        if (get_option('rlic_schema') !== RLIC_SCHEMA) {
             Index::install();
         }
-        if (get_option('rlic_index_running')) {
-            Index::schedule();
+        if (get_option('rlic_index_running') || get_option('rlic_work_pending')) {
+            $this->queue->schedule();
         }
-        add_action('rlic_index_batch', [$this->index, 'batch']);
-        add_action('wp_after_insert_post', [$this->index, 'update']);
-        add_action('before_delete_post', [$this->index, 'remove']);
+        add_action('rlic_index_batch', [$this->worker, 'run']);
+        add_action('wp_after_insert_post', [$this->index, 'request']);
+        add_action('deleted_post', function ($id, $post) {
+            if ($post && in_array($post->post_type, Index::types(), true)) {
+                $this->queue->enqueue((int) $id);
+            }
+        }, 10, 2);
         add_action('set_object_terms', function ($id) {
-            $this->index->invalidate();
+            $this->index->request((int) $id);
         });
         foreach (['added_post_meta', 'updated_post_meta', 'deleted_post_meta'] as $hook) {
             add_action($hook, function ($meta_id, $post_id, $key) {
                 if ('_rlic_exclude' === $key) {
-                    $this->index->update((int) $post_id);
+                    $this->index->request((int) $post_id);
                 }
             }, 10, 3);
         }
@@ -48,6 +56,7 @@ final class Plugin
             register_setting('rlic', 'rlic_settings', ['type' => 'array', 'sanitize_callback' => [$this, 'sanitizeSettings']]);
         });
         add_action('admin_post_rlic_rebuild', [$this, 'rebuild']);
+        add_action('admin_post_rlic_retry', [$this, 'retry']);
         add_filter('the_content', [$this, 'append'], 20);
         add_filter('plugin_action_links_' . plugin_basename(RLIC_FILE), function ($links) {
             array_unshift($links, '<a href="' . esc_url(admin_url('options-general.php?page=rlic-settings')) . '">' . esc_html__('Settings', 'related-links-inside-content') . '</a>');
@@ -115,6 +124,9 @@ final class Plugin
 
     public function routes(): void
     {
+        register_rest_route('rlic/v1', '/status', ['methods' => 'GET', 'permission_callback' => static function () {
+            return current_user_can('manage_options');
+        }, 'callback' => [$this, 'health']]);
         register_rest_route('rlic/v1', '/search', ['methods' => 'GET', 'permission_callback' => static function ($request) {
             return current_user_can('edit_post', absint($request['post']));
         },
@@ -191,6 +203,11 @@ final class Plugin
 
     public function adminAssets(string $hook): void
     {
+        if ('settings_page_rlic-settings' === $hook) {
+            wp_enqueue_script('rlic-status', plugin_dir_url(RLIC_FILE) . 'assets/status.js', ['wp-api-fetch', 'wp-i18n'], RLIC_VERSION, true);
+            wp_set_script_translations('rlic-status', 'related-links-inside-content');
+            return;
+        }
         $screen = get_current_screen();
         if (!in_array($hook, ['post.php', 'post-new.php'], true) || !$screen || !in_array($screen->post_type, Index::types(), true)) {
             return;
@@ -206,10 +223,30 @@ final class Plugin
             wp_die(esc_html__('Permission denied.', 'related-links-inside-content'), '', ['response' => 403]);
         }
         check_admin_referer('rlic_rebuild');
-        update_option('rlic_index_cursor', 0, false);
-        update_option('rlic_index_running', 1, false);
-        Index::schedule();
+        Index::rebuild();
         wp_safe_redirect(admin_url('options-general.php?page=rlic-settings&rebuilding=1'));
+        exit;
+    }
+
+    public function health(): array
+    {
+        $jobs = $this->queue->status();
+        if (get_option('rlic_rebuild_error')) {
+            $jobs['errors'][] = ['post_id' => 0, 'kind' => 'rebuild', 'error' => get_option('rlic_rebuild_error')];
+            $jobs['failed']++;
+        }
+        return ['indexed' => (int) $this->index->statistics()['count'], 'scanning' => (bool) (get_option('rlic_index_running') || get_option('rlic_rebuild_reconcile')),
+            'scanned' => (int) get_option('rlic_rebuild_scanned', 0), 'pending' => $jobs['pending'], 'running' => $jobs['running'], 'failed' => $jobs['failed'], 'errors' => $jobs['errors']];
+    }
+
+    public function retry(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(esc_html__('Permission denied.', 'related-links-inside-content'), '', ['response' => 403]);
+        }
+        check_admin_referer('rlic_retry');
+        $this->queue->retry();
+        wp_safe_redirect(admin_url('options-general.php?page=rlic-settings'));
         exit;
     }
 
@@ -220,6 +257,8 @@ final class Plugin
         }
         $settings = self::settings();
         $stats = $this->index->statistics();
+        $health = $this->health();
+        $status = $health['failed'] ? __('needs attention — failed tasks', 'related-links-inside-content') : (($health['scanning'] || $health['pending'] || $health['running']) ? __('processing background tasks', 'related-links-inside-content') : __('ready', 'related-links-inside-content'));
         echo '<div class="wrap"><h1>' . esc_html__('Related Links Inside Content', 'related-links-inside-content') . '</h1><p>' . esc_html__('Thoughtful internal links. Your content stays on your server.', 'related-links-inside-content') . '</p><form action="options.php" method="post">';
         settings_fields('rlic');
         echo '<table class="form-table"><tr><th><label for="rlic-label">' . esc_html__('Heading', 'related-links-inside-content') . '</label></th><td><input id="rlic-label" name="rlic_settings[label]" class="regular-text" value="' . esc_attr($settings['label']) . '"></td></tr><tr><th><label for="rlic-count">' . esc_html__('Number of links', 'related-links-inside-content') . '</label></th><td><input type="number" min="1" max="12" id="rlic-count" name="rlic_settings[count]" value="' . esc_attr($settings['count']) . '"></td></tr><tr><th><label for="rlic-mode">' . esc_html__('Default mode', 'related-links-inside-content') . '</label></th><td><select name="rlic_settings[mode]" id="rlic-mode">';
@@ -232,11 +271,14 @@ final class Plugin
             /* translators: 1: number of indexed posts, 2: background index status. */
             __('Indexed public posts/pages: %1$d. Status: %2$s.', 'related-links-inside-content'),
             (int) $stats['count'],
-            get_option('rlic_index_running') ? __('building — WordPress Cron processes 20 posts per batch', 'related-links-inside-content') : __('ready', 'related-links-inside-content')
+            $status
         );
         echo '</form><hr><h2>' . esc_html__('Content index', 'related-links-inside-content') . '</h2><p>' . esc_html($status_message) . '</p><form action="' . esc_url(admin_url('admin-post.php')) . '" method="post"><input type="hidden" name="action" value="rlic_rebuild">';
         wp_nonce_field('rlic_rebuild');
         submit_button(__('Rebuild content index', 'related-links-inside-content'), 'secondary');
+        echo '</form><div id="rlic-health" role="status" aria-live="polite"></div><form action="' . esc_url(admin_url('admin-post.php')) . '" method="post"><input type="hidden" name="action" value="rlic_retry">';
+        wp_nonce_field('rlic_retry');
+        submit_button(__('Retry failed tasks', 'related-links-inside-content'), 'secondary');
         echo '</form><p>' . esc_html__('Automatic suggestions use weighted BM25 text relevance and shared categories/tags. Unrelated results are omitted. Indexing requires working WP-Cron; large sites should run WordPress Cron from their existing scheduler.', 'related-links-inside-content') . '</p></div>';
     }
 }

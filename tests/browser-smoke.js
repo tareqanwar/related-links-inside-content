@@ -28,6 +28,12 @@ async (page) => {
     await page.getByText('Settings saved.', { exact: true }).waitFor();
     await page.reload();
     assert(await page.getByLabel('Heading', { exact: true }).inputValue() === 'Read next', 'Heading did not persist');
+    await page.locator('#rlic-health').getByText(/Indexed:/).waitFor();
+    await page.getByRole('button', {name:'Retry failed tasks',exact:true}).click();
+    await page.locator('#rlic-health').getByText(/Indexed:/).waitFor();
+    await page.getByRole('button', {name:'Rebuild content index',exact:true}).click();
+    await page.waitForURL(/rebuilding=1/);
+    await page.locator('#rlic-health').getByText(/Indexed:/).waitFor();
     await page.screenshot({path: 'output/playwright/settings-desktop.png', fullPage: true});
 
     await page.goto(base + '/wp-admin/post.php?post=' + fixture.source + '&action=edit');
@@ -93,7 +99,7 @@ async (page) => {
     assert(await page.locator('.rlic-related').count() === 1, 'Explicit block duplicated automatic placement');
     await page.locator('.rlic-related').getByRole('link', {name:'Solar battery installation checklist', exact:true}).waitFor();
     assert(errors.length === 0, 'JavaScript errors: ' + errors.join('; '));
-    return {passed:true, flows:['settings persistence','manual search/add/reorder/save/reload','clear/save/reload','automatic relevance','automatic placement','mobile layout','keyboard focus','block insert/configure/save/render','block prevents duplicate placement'], errors};
+    return {passed:true, flows:['settings persistence','index health/rebuild/retry controls','manual search/add/reorder/save/reload','clear/save/reload','automatic relevance','automatic placement','mobile layout','keyboard focus','block insert/configure/save/render','block prevents duplicate placement'], errors};
     } catch (error) {
         await page.screenshot({path:'output/playwright/failure.png',fullPage:true});
         throw error;

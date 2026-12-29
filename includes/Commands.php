@@ -1,0 +1,67 @@
+<?php
+
+namespace RLIC;
+
+/** Operational commands; WordPress CLI supplies authentication and site selection. */
+final class Commands
+{
+    private $index;
+    private $queue;
+    private $worker;
+
+    public function __construct(Index $index, Queue $queue, Worker $worker)
+    {
+        $this->index = $index;
+        $this->queue = $queue;
+        $this->worker = $worker;
+    }
+
+    /** Show index and durable job health as JSON. */
+    public function status(): void
+    {
+        \WP_CLI::line(wp_json_encode(['index' => $this->index->statistics(), 'jobs' => $this->queue->status(), 'scanning' => (bool) get_option('rlic_index_running'), 'scanned' => (int) get_option('rlic_rebuild_scanned', 0)]));
+    }
+
+    /** Queue a complete rebuild without deleting usable recommendations. */
+    public function reindex(): void
+    {
+        Index::rebuild();
+        \WP_CLI::success('Rebuild queued. Run wp rlic process to advance it immediately.');
+    }
+
+    /** Retry terminal failures while preserving in-flight job ownership. */
+    public function retry(): void
+    {
+        \WP_CLI::success(sprintf('Queued %d failed tasks.', $this->queue->retry()));
+    }
+
+    /**
+     * Process a bounded amount of ready work. Future retries remain scheduled.
+     *
+     * ## OPTIONS
+     *
+     * [--limit=<number>]
+     * : Maximum completed/failed tasks. Default 1000, maximum 100000.
+     *
+     * [--seconds=<number>]
+     * : Total time budget. Default 30, maximum 300 seconds.
+     */
+    public function process(array $args, array $options): void
+    {
+        $limit = max(1, min(100000, (int) ($options['limit'] ?? 1000)));
+        $deadline = microtime(true) + max(1, min(300, (int) ($options['seconds'] ?? 30)));
+        $total = ['completed' => 0, 'failed' => 0, 'superseded' => 0];
+        $count = 0;
+        while ($count < $limit && microtime(true) < $deadline) {
+            $result = $this->worker->run(min(100, $limit - $count), min(8, max(0.1, $deadline - microtime(true))));
+            foreach ($result as $key => $value) {
+                $total[$key] += $value;
+            }
+            $count += array_sum($result);
+            if (!array_sum($result) && !get_option('rlic_index_running') && !$this->queue->hasReady()) {
+                break;
+            }
+        }
+        \WP_CLI::line(wp_json_encode(['processed' => $total, 'jobs' => $this->queue->status(), 'scanning' => (bool) get_option('rlic_index_running')]));
+    }
+}

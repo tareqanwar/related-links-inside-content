@@ -1,5 +1,9 @@
-Related Links 2.0 adds manual, automatic, and hybrid recommendations, a Gutenberg block, and a private local BM25-based content index. Editors can choose and order up to 12 links, exclude posts, and optionally enable automatic end-of-content placement.
+Related Links 2.1 makes reader recommendations independent of cache eviction: ranked IDs are persisted and scoring runs in deduplicated background jobs. Destination and taxonomy reads are batched, corpus/term statistics update incrementally, and unchanged saves/revisions no longer invalidate unrelated results.
 
-Existing 1.x shortcodes and saved selections remain supported. Automatic placement is off by default. Requires WordPress 6.6+ and PHP 7.4+; back up and stage-test before upgrading. Initial automatic recommendations become available as WordPress Cron builds the content index.
+Manual selections and original shortcodes remain supported. Private, password-protected, deleted, and excluded destinations are revalidated when rendered. New index health/rebuild/retry controls and `wp rlic status`, `reindex`, `process`, and `retry` commands support recovery and large sites.
 
-See the repository README and delivery record for verification results and known limitations. This GitHub release is a downloadable plugin package; WordPress.org directory publication has a separate SVN and release-confirmation process.
+A schema upgrade queues an initial rebuild without deleting manual choices. Automatic recommendations become available as background jobs finish. Requirements remain WordPress 6.6+ / PHP 7.4+. Back up and test on staging before upgrading.
+
+See docs/PERFORMANCE.md for the synthetic 1k/10k/100k comparison and its limits. In this workload the 100k reader p95 fell from 736.09 ms to 9.56 ms and queries from 613 to 7. Background retrieval remains expensive and is addressed in the next relevance increment. These are local plugin-call measurements, not production/full-page latency guarantees.
+
+WordPress.org directory publication remains pending SVN authentication. GitHub publication is separate from the directory release.

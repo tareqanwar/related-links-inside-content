@@ -18,8 +18,23 @@ jobs:
           set -euo pipefail
           gh run list --workflow verify.yml --commit "$GITHUB_SHA" --status success --json headSha,conclusion > /tmp/rlic-verification.json
           python3 -c 'import json,os; r=json.load(open("/tmp/rlic-verification.json")); assert any(x["headSha"]==os.environ["GITHUB_SHA"] and x["conclusion"]=="success" for x in r), "Verification has not passed for this commit"'
-      - run: python3 scripts/package.py && unzip -t dist/related-links-inside-content-2.0.0.zip
+      - name: Resolve and package version
+        id: version
+        run: |
+          set -euo pipefail
+          RLIC_ASSET=$(python3 scripts/package.py)
+          unzip -t "$RLIC_ASSET"
+          python3 - <<'PY'
+          import re, os
+          from pathlib import Path
+          version=re.search(r'\* Version: ([0-9]+\.[0-9]+\.[0-9]+)',Path('rlic.php').read_text()).group(1)
+          with open(os.environ['GITHUB_OUTPUT'],'a') as target:
+              target.write(f'version={version}\ntag=v{version}\nasset=dist/related-links-inside-content-{version}.zip\n')
+          PY
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create v2.0.0 dist/related-links-inside-content-2.0.0.zip --target "$GITHUB_SHA" --title 'Related Links Inside Content 2.0.0' --notes-file docs/RELEASE.md
+          RLIC_TAG: ${{ steps.version.outputs.tag }}
+          RLIC_ASSET: ${{ steps.version.outputs.asset }}
+          RLIC_VERSION: ${{ steps.version.outputs.version }}
+        run: gh release create "$RLIC_TAG" "$RLIC_ASSET" --target "$GITHUB_SHA" --title "Related Links Inside Content $RLIC_VERSION" --notes-file docs/RELEASE.md
