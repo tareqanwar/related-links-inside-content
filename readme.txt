@@ -4,7 +4,7 @@ Tags: related posts, inline related posts, internal linking, seo, gutenberg
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.3.0
+Stable tag: 2.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -67,6 +67,12 @@ Use `rlic_post_types` to select public post types and `rlic_stopwords` to add la
 Deactivation stops the background index jobs. The plugin retains its local index, settings, and editorial choices so reinstalling or rolling back does not destroy your work. Removal instructions for administrators are in the repository README.
 
 == Changelog ==
+
+= 2.4.0 =
+* Clearer settings and editorial panels with live examples, contextual controls and actionable index status.
+* Explicit Add link actions, selection counts, undo for removal/dismissal and shortcode copying.
+* Accessible reader link cards and calmer block previews, with no frontend JavaScript added.
+
 
 = 2.3.0 =
 * Authorized unsaved-draft previews, matching explanations, dismiss/reset and local editorial feedback.

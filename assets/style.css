@@ -1,8 +1,17 @@
-.rlic-related { border-inline-start: .25rem solid currentColor; margin-block: 2rem; padding: 1rem 1.5rem; background: color-mix(in srgb, currentColor 4%, transparent); }
-.rlic-related__heading { font: inherit; font-weight: 700; margin: 0 0 .75rem; }
-.rlic-related__list { margin: 0; padding-inline-start: 1.25rem; }
-.rlic-related__list li + li { margin-block-start: .6rem; }
-.rlic-related a, .rlic_tareqanwar_link a { text-decoration: underline; text-underline-offset: .15em; overflow-wrap: anywhere; }
-.rlic-related a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
-.rlic-inline { border-inline-start: .2rem solid currentColor; padding-inline-start: 1rem; margin-block: 1.5rem; }
-.rlic-inline a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+.rlic-related { border: 1px solid color-mix(in srgb, currentColor 18%, transparent); border-inline-start: .2rem solid currentColor; border-radius: .6rem; margin-block: 2rem; padding: 1.25rem 1.5rem; background: color-mix(in srgb, currentColor 3%, transparent); color: inherit; }
+.rlic-related__heading { font: inherit; font-weight: 650; margin: 0 0 .8rem; line-height: 1.4; }
+.rlic-related__list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .5rem 1.5rem; list-style: none; margin: 0; padding: 0; }
+.rlic-related__list li { margin: 0; min-width: 0; }
+.rlic-related__link { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding-block: .8rem; border-block-start: 1px solid color-mix(in srgb, currentColor 18%, transparent); color: inherit; text-decoration: none; line-height: 1.6; }
+.rlic-related__title { text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; overflow-wrap: anywhere; }
+.rlic-related__arrow { flex: 0 0 auto; font-size: 1em; transition: transform .15s ease; }
+.rlic-related__link:hover .rlic-related__arrow { transform: translateX(.2em); }
+.rlic-related a:focus-visible, .rlic_tareqanwar_link a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; border-radius: 2px; }
+.rlic_tareqanwar_link a { text-decoration: underline; text-underline-offset: .2em; overflow-wrap: anywhere; }
+.rlic-inline { border-inline-start: .2rem solid currentColor; padding: .65rem 1rem; margin-block: 1.5rem; background: color-mix(in srgb, currentColor 3%, transparent); border-radius: 0 .3rem .3rem 0; font-size: .95em; line-height: 1.7; }
+.rlic-block-help { font-size: 12px; color: #50575e; margin-block: 8px 12px; }
+@media (max-width: 480px) { .rlic-related { padding: 1rem; } }
+@media (prefers-reduced-motion: reduce) { .rlic-related__arrow { transition: none; } }
+[dir=rtl] .rlic-related__arrow { transform: scaleX(-1); }
+[dir=rtl] .rlic-related__link:hover .rlic-related__arrow { transform: scaleX(-1) translateX(.2em); }
+[dir=rtl] .rlic-inline { border-radius: .3rem 0 0 .3rem; }

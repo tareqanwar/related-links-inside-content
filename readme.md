@@ -4,6 +4,12 @@ WordPress internal links with **manual**, **automatic**, and **hybrid** modes. N
 
 Insert the **Related Links** Gutenberg block or `[rlic_related_posts mode="hybrid" count="3"]`. Choose and order manual links in the editor's Related Links panel. Settings → Related Links controls defaults, optional end-of-content or paragraph-aware insertion, and index rebuilding. The first three manual links retain the original 1.x shortcode contracts.
 
+## Using the interface
+
+Settings → Related Links groups recommendation defaults, optional placement and index health. The example preview illustrates the layout; actual matches depend on each article. Hidden placement fields retain their values. Refresh status retries a failed status request; index maintenance is separate from saving preferences.
+
+In the post editor, selected links appear beside search and draft suggestions. Add, reorder, remove or undo a choice, then save/update the post. Post settings show site-default choices and open automatically when customized. Copy `[rlic]` from Place links anywhere, or use the Classic Editor insert button. See the [interface guide](docs/UI.md) and [editor compatibility](docs/EDITORS.md).
+
 ## Architecture and performance
 
 `Tokenizer` and `Ranker` contain pure scoring rules. `Index` maintains local postings and incremental corpus/term frequencies. `Queue` coalesces persistent jobs with owner/revision fencing, recoverable leases, five-attempt retries and exponential backoff. `Worker` connects indexing and scoring. `Store` atomically persists compact ranked IDs and reverse dependencies. Dependencies are wired explicitly at the WordPress boundary.

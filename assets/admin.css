@@ -1,0 +1,122 @@
+/* Scoped to this plugin: WordPress typography, colors and native form controls remain in charge. */
+.rlic-admin, .rlic-editor { --rlic-border: #dcdcde; --rlic-muted: #50575e; --rlic-accent: var(--wp-admin-theme-color, #2271b1); color: #1d2327; font-size: 13px; line-height: 1.6; }
+.rlic-admin { max-width: 1140px; }
+.rlic-admin *, .rlic-editor * { box-sizing: border-box; }
+.rlic-admin [hidden], .rlic-editor [hidden] { display: none !important; }
+.rlic-page-header { display: flex; align-items: center; gap: 16px; margin: 24px 0; }
+.rlic-page-header h1 { padding: 0; font-weight: 600; line-height: 1.3; }
+.rlic-page-header p { margin: 6px 0 0; color: var(--rlic-muted); font-size: 14px; }
+.rlic-brand-icon { flex: 0 0 48px; width: 48px; height: 48px; display: grid; place-items: center; color: var(--rlic-accent); background: #fff; border: 1px solid var(--rlic-border); border-radius: 12px; font-size: 26px; }
+.rlic-version { margin-inline-start: auto; color: var(--rlic-muted); white-space: nowrap; }
+.rlic-settings-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr); align-items: start; gap: 24px; }
+.rlic-settings-main { display: grid; gap: 20px; min-width: 0; }
+.rlic-panel { background: #fff; border: 1px solid var(--rlic-border); border-radius: 8px; padding: 22px; min-width: 0; }
+.rlic-panel__header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.rlic-panel__header h2, .rlic-panel__header h3 { font-size: 15px; font-weight: 600; line-height: 1.4; margin: 0; }
+.rlic-panel > p:first-of-type { margin-top: 0; }
+.rlic-muted { color: var(--rlic-muted); font-size: 12px; line-height: 1.6; }
+.rlic-badge, .rlic-count { display: inline-flex; align-items: center; border-radius: 20px; padding: 3px 10px; background: #f0f0f1; color: #3c434a; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.rlic-badge[data-tone=success] { background: #ecfdf5; color: #065f46; }
+.rlic-badge[data-tone=busy] { background: #eff6ff; color: #1e40af; }
+.rlic-badge[data-tone=warning] { background: #fffbeb; color: #854d0e; }
+.rlic-field { min-width: 0; margin-block: 18px 0; }
+.rlic-field > label, .rlic-field-label { display: block; font-weight: 600; margin-bottom: 6px; }
+.rlic-field input:not([type=checkbox]), .rlic-field select, .rlic-copy input { display: block; width: 100%; max-width: 100%; min-height: 36px; margin: 0; }
+.rlic-field input[type=number] { max-width: 110px; }
+.rlic-field p { margin: 6px 0 0; }
+.rlic-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr)); column-gap: 20px; }
+.rlic-fields--pair { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+.rlic-check { display: flex; align-items: flex-start; gap: 8px; line-height: 1.7; }
+.rlic-check input[type=checkbox] { flex: 0 0 auto; margin: 3px 0 0; }
+.rlic-check--primary { font-weight: 600; }
+.rlic-save-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding-bottom: 4px; }
+.rlic-save-bar .button-primary { min-height: 36px; padding-inline: 20px; }
+.rlic-preview { position: sticky; top: 52px; }
+.rlic-preview .rlic-related { padding: 14px; margin: 20px 0 12px; font-size: 13px; }
+.rlic-preview .rlic-related__list { display: grid; grid-template-columns: 1fr; gap: 0; }
+.rlic-preview__link { display: flex; justify-content: space-between; align-items: start; gap: 10px; padding: 12px 0; border-top: 1px solid var(--rlic-border); }
+.rlic-preview__link > span:first-child { text-decoration: underline; text-underline-offset: 3px; }
+.rlic-preview__article { margin-block: 24px 16px; }
+.rlic-preview__article span { display: block; height: 7px; border-radius: 4px; background: #dcdcde; margin-top: 8px; }
+.rlic-preview__article span:nth-child(2) { width: 90%; }
+.rlic-preview__article span:nth-child(3) { width: 65%; }
+.rlic-preview__inline { border-inline-start: 3px solid var(--rlic-accent); background: #f6f7f7; padding: 12px; margin-block: 16px; }
+.rlic-preview__title { text-decoration: underline; text-underline-offset: 3px; }
+.rlic-details { border-top: 1px solid var(--rlic-border); margin-top: 20px; padding-top: 14px; }
+.rlic-details > summary { font-weight: 600; cursor: pointer; padding-block: 4px; }
+.rlic-details > summary::marker { color: #646970; }
+.rlic-details > summary > span { margin-inline-start: 12px; font-weight: 400; }
+.rlic-details[open] > summary { margin-bottom: 12px; }
+.rlic-copy { display: flex; align-items: start; gap: 8px; }
+.rlic-copy input { min-width: 0; flex: 1; font-family: monospace; background: #f6f7f7; }
+.rlic-copy .button { flex: 0 0 auto; min-height: 36px; }
+.rlic-copy + p:empty { display: none; }
+.rlic-index { margin-top: 24px; }
+.rlic-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-block: 20px; }
+.rlic-metrics > div { border-inline-start: 2px solid var(--rlic-border); padding-inline-start: 16px; }
+.rlic-metrics strong { display: block; font-size: 26px; font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.rlic-metrics span { display: block; color: var(--rlic-muted); font-size: 12px; margin-top: 4px; }
+.rlic-health-toolbar, .rlic-maintenance-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.rlic-maintenance-actions form { margin: 0; }
+.rlic-feedback { min-height: 0; font-size: 12px; line-height: 1.6; }
+.rlic-feedback:empty { display: none; }
+.rlic-feedback[data-tone=error], .rlic-health-errors { color: #8a2424; background: #fcf0f1; border-inline-start: 3px solid #d63638; padding: 10px 12px; }
+.rlic-health-errors { list-style: none; }
+.rlic-editor__intro { display: flex; align-items: start; justify-content: space-between; gap: 16px; margin-block: 4px 20px; }
+.rlic-editor__intro p { margin: 0 0 4px; }
+.rlic-editor .rlic-eyebrow { font-weight: 600; font-size: 14px; color: #1d2327; }
+.rlic-editor__columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); align-items: start; gap: 20px; }
+.rlic-editor .rlic-panel { padding: 18px; }
+.rlic-editor #rlic-pins, .rlic-editor #rlic-results { list-style: none; padding: 0; margin: 12px 0 0; }
+.rlic-editor #rlic-pins > li { padding: 12px; border: 1px solid var(--rlic-border); border-radius: 6px; margin: 0 0 10px; background: #f9fafb; }
+.rlic-pin__heading { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.rlic-pin__number { flex: 0 0 auto; color: #646970; font-size: 12px; font-variant-numeric: tabular-nums; }
+.rlic-pin__title { font-weight: 600; overflow-wrap: anywhere; }
+.rlic-pin__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.rlic-pin__actions .button { font-size: 12px; min-height: 30px; }
+.rlic-pin__actions .rlic-remove { margin-inline-start: auto; }
+.rlic-empty { display: grid; justify-items: center; text-align: center; border: 1px dashed var(--rlic-border); border-radius: 6px; padding: 28px 18px; background: #f9fafb; }
+.rlic-empty .dashicons { width: 28px; height: 28px; font-size: 28px; color: #8c8f94; margin-bottom: 12px; }
+.rlic-empty strong { font-size: 13px; }
+.rlic-empty p { color: var(--rlic-muted); font-size: 12px; margin: 6px 0 0; }
+.rlic-search { position: relative; }
+.rlic-search .dashicons { position: absolute; inset-inline-start: 10px; top: 9px; color: #646970; pointer-events: none; }
+.rlic-search input[type=search] { width: 100%; max-width: 100%; margin: 0; padding-inline-start: 36px; min-height: 38px; }
+.rlic-discovery__actions { display: flex; align-items: center; gap: 8px; margin-block: 16px 10px; }
+.rlic-discovery__actions .button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: normal; min-height: 36px; line-height: 1.5; padding-block: 6px; }
+.rlic-editor .spinner { float: none; margin: 0; flex: 0 0 20px; }
+.rlic-discovery__hint { margin-top: 6px; }
+.rlic-editor #rlic-results { max-height: 420px; overflow-y: auto; padding: 2px; scroll-padding: 8px; }
+.rlic-editor #rlic-results > li { border: 1px solid var(--rlic-border); border-radius: 6px; padding: 12px; margin-bottom: 10px; }
+.rlic-result__title { display: block; margin-bottom: 8px; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.rlic-result__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.rlic-result__actions .button { min-height: 30px; font-size: 12px; }
+.rlic-result__actions .rlic-review[aria-pressed=true] { color: #065f46; font-weight: 600; }
+.rlic-editor .rlic-reason { color: var(--rlic-muted); font-size: 12px; line-height: 1.6; margin: 8px 0 12px; }
+.rlic-editor #rlic-reset-dismissed { text-align: start; margin-top: 12px; }
+.rlic-editor__footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+.rlic-editor__footer p { margin: 0; }
+.rlic-editor__footer .dashicons { font-size: 16px; width: 16px; height: 16px; margin-inline-end: 6px; vertical-align: text-bottom; }
+.rlic-post-checks { display: grid; gap: 12px; margin-top: 20px; }
+.rlic-admin :is(button, input, select, summary, a):focus-visible, .rlic-editor :is(button, input, select, summary, a):focus-visible { outline: 2px solid var(--rlic-accent); outline-offset: 3px; }
+@media (max-width: 1080px) { .rlic-settings-grid { grid-template-columns: minmax(0, 1fr); } .rlic-preview { position: static; } }
+@media (max-width: 600px) {
+    .rlic-page-header { align-items: flex-start; gap: 12px; margin-block: 20px; }
+    .rlic-page-header h1 { font-size: 23px; }
+    .rlic-brand-icon { flex-basis: 38px; width: 38px; height: 38px; font-size: 22px; }
+    .rlic-version { display: none; }
+    .rlic-panel { padding: 18px; }
+    .rlic-fields--pair { grid-template-columns: minmax(0, 1fr); }
+    .rlic-metrics { gap: 10px; }
+    .rlic-metrics > div { padding-inline-start: 10px; }
+    .rlic-metrics strong { font-size: 22px; }
+    .rlic-copy { flex-wrap: wrap; }
+    .rlic-copy input { flex-basis: 100%; }
+    .rlic-editor__intro { flex-wrap: wrap; gap: 8px; }
+}
+@media (max-width: 600px) {
+    .rlic-admin .button, .rlic-editor .button, .rlic-editor .button-link { min-height: 44px; }
+    .rlic-field input:not([type=checkbox]), .rlic-field select, .rlic-copy input, .rlic-search input[type=search] { min-height: 44px; font-size: 16px; }
+    .rlic-muted, .rlic-editor .rlic-reason { font-size: 13px; }
+}
+@media (max-width: 600px) { .rlic-details > summary { min-height: 44px; padding-block: 10px; } }

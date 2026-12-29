@@ -2,7 +2,7 @@
 
 Owner, sole writer and publisher: this Codex session. No subagents or other writers. Active branch: master. The isolated phase3 checkout has been merged, preserving both parents' assertions. User authorized all eight improvements, push/publication, discovery metadata and popular-editor support, specifically Classic Editor.
 
-Current state: all three phases accepted and published on GitHub, latest v2.3.0 at 79589a7f6ea83661df9eb3ef0673dbeec68035c8. Exact-candidate CI 52624869742 passed all four jobs and 18 browser flows; release 52625212730 succeeded. Downloaded public ZIP matches both local/CI packages and staged SVN trees. WordPress.org remains blocked by missing SVN authentication (E215004). Its public API still reports 1.01 as of 2026-12-29. Do not repeat authentication attempts without new access.
+Current state: P1–P3 published on GitHub through v2.3.0; P4 /2.4.0 UI/UX is locally accepted and preparing its exact-candidate CI. The user authorized UI/UX improvements after the previous release. WordPress.org remains blocked by missing SVN authentication (E215004). Its public API last reported1.01 on2026-12-29. Do not repeat authentication attempts without new access.
 
 ## Plan and delivered outcomes
 
@@ -19,15 +19,15 @@ Each phase's release destination is GitHub plus WordPress.org; directory publica
 - P3.2: Background heading/paragraph context lists; spacing/max controls; conservative HTML scanner; existing-anchor/destination deduplication; explicit-placement protection; static frontend with public/language revalidation.
 - P3.3: Overdue-worker diagnostics, label export/evaluation, actual Cron-hook dispatch test, full result-graph and maximum-inline benchmarks, editor/mobile/browser acceptance and documented recovery. Directory metadata uses related posts, inline related posts, internal linking, seo and gutenberg. GitHub description/topics updated. Gutenberg/Classic browser journeys and standard builder shortcode contracts documented in EDITORS.md.
 
-## Current acceptance evidence
+## Current acceptance evidence — P4 local
 
-- Local WordPress 7.2/PHP 8.5.9/MariaDB 10.11: **36 PHP tests /405 assertions pass**. Measured class line coverage **95.21% (935/982)**, below the 100% target. CLI/bootstrap, branches and JS statements are not instrumented; actual limits and per-class rates are in VALIDATION.md.
-- Full browser journey passes on the same concurrent PHP server configuration as CI, including Gutenberg, actual Classic Editor 1.7.0 Text/Visual insertion, unsaved reviews/overrides, REST nonce denial and inline spacing/mobile output.
-- Browser editor and reader phases are separated by the documented real CLI worker, within the original 37.5s budget (37s readiness +500ms static reader assertion). No WordPress Cron behavior is disabled. Native registered Cron dispatch is tested separately. Built-in-server loopback timing is not an HTTP-cron SLA.
-- CLI labels/export/evaluate/invalid-grade rejection and clean queue completion pass and run in every matrix job. Relevance fixture: 8 synthetic queries, NDCG@3=1.0000; not production editorial ratings.
-- Composer/npm audits: zero known advisories. PHP/JS syntax and deterministic 21-file runtime archive pass. Official Plugin Check 2.2.0: zero errors/eight reviewed warnings; no rules suppressed.
-- Full graph: 100k stored lists /six million reverse edges; reader p95 **10.664ms /8queries**. Background refresh p95 **1699.795ms**. Final forced 100-document write probe **9.890s /10.11docs/s**, versus 220.475s/.45 before materializing distinct affected sources. Maximum 12-inline-link delivery p95 **27.023ms /29queries**, with 21.405s background preparation. See PERFORMANCE.md for environments and limits.
-- Final local ZIP SHA256: `5439cdcf0c56bf7d279e53dfcef34ae69aa8cb9d307930efd5b3b396469a554f`. SVN trunk and tags/2.3.0 are staged locally and byte-match this archive; no SVN commit was retried. Superseded uncommitted 2.0 SVN staging is archived locally.
+- WordPress7.2 /PHP8.5.9 /MariaDB10.11: **37 PHP tests /422 assertions pass**. Measured PHP line coverage **95.28% (990/1039)**, below100%. CLI/bootstrap, branches and JavaScript statements remain uninstrumented; no coverage exclusions added. Extracted view rendering is exercised with real WordPress and escaping/private-target assertions.
+- All **24 browser flows pass with zero page errors**, including U1–U3, Gutenberg and actual Classic Editor1.7.0. Native save/reload, privacy/nonce and background/inline assertions remain. Settings status failure/recovery, hidden-value persistence, Add/Added/count/loading, undo across query/default changes, clipboard success/fallback, mobile geometry and empty block previews are covered.
+- PHP/JS syntax, Composer/npm audits (zero known advisories), deterministic23-file runtime archive and official Plugin Check2.2.0 pass locally. Plugin Check has zero errors/eight reviewed existing warnings; no rules suppressed.
+- Raw evidence: output/phpunit-2.4.0-accepted.txt, output/browser-2.4.0-accepted.log, output/playwright/result.json and screenshots, output/plugin-check-2.4.0-final.json. UI.md describes the workflows and actual screenshots; EDITORS.md records builder limits.
+- Browser phases retain the real bounded CLI worker and original37.5s budget. Native registered Cron dispatch has separate integration proof. No shipped Cron behavior is disabled or replaced.
+- Ranking/index SQL/schema/reader query paths are unchanged this phase. Prior2.3 synthetic performance measurements remain in PERFORMANCE.md, with their original environments and limits; no fresh2.4 benchmark claim. No beta/live user-site acceptance is claimed.
+- Local2.4 ZIP SHA256: `420702664cd64a5f6014f9e70f35716dc616aac56c250187c5595a8c5c9c9416`. CI/public/SVN verification pending; do not conflate these with local acceptance.
 
 ## Release receipts
 
@@ -42,8 +42,16 @@ P3 runs 52621677799/52622601036 passed all PHP/operator checks but exposed brows
 
 ## Environment and next action
 
-Only task-owned local resources were changed: MariaDB container rlic-acceptance-db-20261229, loopback 19326, final 512MiB limit /64MiB InnoDB buffer; PHP server 18892 with PHP_CLI_SERVER_WORKERS=4. Earlier sparse benchmarks used 256MiB. The original 256MiB full-graph setup OOM-killed near 91k lists; final capacity evidence reran from an empty owned fixture with the changed limit disclosed. All task-owned PHP server processes and the MariaDB container were stopped after verifying an empty ready-work queue; fixtures/storage are retained. Other containers remain untouched. Restart only the owned container with `docker start rlic-acceptance-db-20261229` for local reproduction. Browser, integration, benchmark and quality fixtures have separate owned prefixes; no live user data is involved.
+Task-owned MariaDB container rlic-acceptance-db-20261229 uses loopback19326,512MiB/64MiB InnoDB; PHP server18892 uses PHP_CLI_SERVER_WORKERS=4. Both were restarted for P4 acceptance and remain active until final release cleanup. Other containers remain untouched. Fixtures/storage persist; browser/integration/benchmark/quality databases use separate owned prefixes. Previous2.3 resources were stopped after that release. Large-graph setup capacity/failure evidence remains in PERFORMANCE.md.
 
-GitHub publication and byte verification are complete. `.local/release-state.json` contains the current receipt; the prior 2.0 receipt is retained separately. WordPress.org requires valid SVN authentication: commit only the verified trunk/tags/2.3.0 staging, complete release confirmation if required, then verify directory version and downloaded bytes. Do not claim directory tags or update are live until then.
+Next: freeze/push P4, own all four CI jobs and release workflow, verify exact GitHub asset bytes and replace staged SVN trunk/tag with2.4. Archive superseded uncommitted2.3 staging. WordPress.org authentication remains missing; no commit retry authorized by new access. `.local/release-state.json` currently contains the2.3 receipt, to be archived/replaced after2.4 publication.
 
-This receipt-only documentation update adds no executable behavior. The exact released runtime already passed all required integration/browser gates; no no-op integration test was added. The ordinary verification workflow still runs on the receipt commit.
+## P4 / 2.4 UI and UX phase — locally accepted
+
+Owner/writer/publisher: this session, UI/assets, owning PHP render methods, affected browser/integration tests and release documentation. Starts from562fb0b. Existing push/GitHub publication authorization persists; WordPress.org remains authentication-blocked. One sequential functional release, no agents.
+
+- U1 Settings journey: grouped recommendation/placement cards, meaningful mode help and example preview, conditional placement controls preserving hidden values, clear health/error/retry states and maintenance separation. Verify save/reload, placement toggling, status request failure/recovery, keyboard and mobile.
+- U2 Editorial journey: selected-link count/empty state, explicit Add actions and selected states, loading/error feedback, undo for remove/dismiss, grouped post options and accessible copyable shortcode. Preserve native post saves, pins/order, draft privacy/nonce and Classic/Gutenberg support. Verify current workflows plus undo, clipboard fallback/copy, collapsed-control persistence, request recovery and responsive geometry.
+- U3 Reader journey: accessible link cards and restrained inline styling that inherit the site theme, visible keyboard focus and no frontend JS/network/dependency increase. Preserve titles, escaping, public filtering and markup contracts. Verify desktop/mobile, long titles and unchanged source HTML outside inserts.
+
+Acceptance/release: use existing PHP/real-WordPress suite with meaningful affected regressions, existing browser/CLI/Plugin Check/matrix CI and deterministic package. Local and CI evidence separate; publish GitHub2.4 only on its passing exact candidate, stage matching SVN payload without reattempting auth. No algorithm/database/API contract redesign. Before screenshots retained in output/ui-before-2.3; no external design reference was supplied. Existing coverage gap remains explicit, target100%. U1–U3 are implemented and locally accepted. Removed editor.css after migrating callers to shared admin.css; native save/API authority and domain ranking remain intact. Next: exact-candidate CI and authorized GitHub publication.

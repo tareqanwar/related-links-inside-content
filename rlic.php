@@ -4,7 +4,7 @@
  * Plugin Name: Related Links Inside Content
  * Plugin URI: https://wordpress.org/plugins/related-links-inside-content/
  * Description: Related posts and inline internal links with local content matching, manual curation, Gutenberg, Classic Editor and shortcodes.
- * Version: 2.3.0
+ * Version: 2.4.0
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Tareq Anwar
@@ -15,7 +15,7 @@
  */
 
 defined('ABSPATH') || exit;
-define('RLIC_VERSION', '2.3.0');
+define('RLIC_VERSION', '2.4.0');
 define('RLIC_FILE', __FILE__);
 define('RLIC_SCHEMA', '4');
 foreach (['Paragraphs', 'Language', 'Tokenizer', 'Ranker', 'Queue', 'Store', 'Index', 'Recommendations', 'Worker', 'Evaluator', 'Commands', 'Plugin'] as $rlic_class) {

@@ -283,7 +283,7 @@ final class WordPressTest extends TestCase
             $this->plugin->adminAssets('index.php');
             $this->plugin->adminAssets('post.php');
             $this->assertTrue(wp_script_is('rlic-editor', 'enqueued'));
-            $this->assertTrue(wp_style_is('rlic-editor', 'enqueued'));
+            $this->assertTrue(wp_style_is('rlic-admin', 'enqueued'));
             update_post_meta($this->source, '_rlic_manual', [999999, $this->related]);
             wp_update_post(['ID' => $this->related, 'post_status' => 'private', 'post_title' => 'Confidential private destination']);
             ob_start();
@@ -630,6 +630,37 @@ final class WordPressTest extends TestCase
         wp_update_post(['ID' => $this->related, 'post_status' => 'publish']);
         do_action('rlic_index_batch');
         $this->assertNotNull($this->index->document($this->related));
+    }
+
+    public function testEditorialAndSettingsViewsEscapeStoredValuesAndHideUnavailableTargets(): void
+    {
+        wp_update_post(['ID' => $this->related, 'post_title' => '<b>Solar & storage</b>']);
+        wp_update_post(['ID' => $this->other, 'post_title' => 'Unavailable private destination', 'post_status' => 'private']);
+        update_post_meta($this->source, '_rlic_manual', [$this->related, $this->other]);
+        update_post_meta($this->source, '_rlic_mode', 'manual');
+        update_post_meta($this->source, '_rlic_count', 2);
+        update_post_meta($this->source, '_rlic_language', 'fr');
+        ob_start(); $this->plugin->editor(get_post($this->source)); $html = ob_get_clean();
+        $this->assertStringContainsString('Solar &amp; storage', $html);
+        $this->assertStringNotContainsString('&lt;b&gt;Solar', $html, 'Editor summaries use the same plain title contract as search.');
+        $this->assertStringNotContainsString('Unavailable private destination', $html);
+        $this->assertStringNotContainsString(esc_url(get_permalink($this->other)), $html);
+        $this->assertStringContainsString('Unavailable post', $html);
+        $previous = libxml_use_internal_errors(true);
+        try {
+            $dom = new DOMDocument(); $dom->loadHTML('<?xml encoding="UTF-8">' . $html); $xpath = new DOMXPath($dom);
+            $this->assertSame('2', $xpath->query('//select[@name="rlic_count"]/option[@selected]')->item(0)->getAttribute('value'));
+            $this->assertSame('manual', $xpath->query('//select[@name="rlic_mode"]/option[@selected]')->item(0)->getAttribute('value'));
+            $this->assertSame('fr', $xpath->query('//input[@name="rlic_language"]')->item(0)->getAttribute('value'));
+            $this->assertTrue($xpath->query('//details[@id="rlic-post-options"]')->item(0)->hasAttribute('open'));
+            $this->assertNotNull($xpath->query('//input[@name="rlic_nonce"]')->item(0));
+        } finally { libxml_clear_errors(); libxml_use_internal_errors($previous); }
+        update_option('rlic_settings', ['label' => '<script>view_test</script>', 'automatic' => 0, 'placement' => 'inline', 'gap' => 4, 'inline_max' => 2]);
+        ob_start(); $this->plugin->settingsPage(); $settings = ob_get_clean();
+        $this->assertStringContainsString('&lt;script&gt;view_test&lt;/script&gt;', $settings);
+        $this->assertStringNotContainsString('<script>view_test</script>', $settings);
+        $this->assertStringContainsString('name="rlic_settings[gap]" value="4"', $settings);
+        $this->assertStringContainsString('name="rlic_settings[inline_max]" value="2"', $settings);
     }
 
     private function drain(): void

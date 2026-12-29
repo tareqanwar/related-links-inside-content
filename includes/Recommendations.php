@@ -225,9 +225,9 @@ final class Recommendations
         }
         $settings = Plugin::settings();
         $label = '' === $label ? $settings['label'] : $label;
-        $html = '<aside class="rlic-related" aria-label="' . esc_attr($label) . '"><h2 class="rlic-related__heading">' . esc_html($label) . '</h2><ul class="rlic-related__list">';
+        $html = '<aside class="rlic-related" aria-label="' . esc_attr($label) . '"><h2 class="rlic-related__heading">' . esc_html($label) . '</h2><ul class="rlic-related__list" role="list">';
         foreach ($posts as $post) {
-            $html .= '<li><a href="' . esc_url(get_permalink($post)) . '">' . esc_html(get_the_title($post) ?: __('Untitled', 'related-links-inside-content')) . '</a></li>';
+            $html .= '<li><a class="rlic-related__link" href="' . esc_url(get_permalink($post)) . '"><span class="rlic-related__title">' . esc_html(get_the_title($post) ?: __('Untitled', 'related-links-inside-content')) . '</span><span class="rlic-related__arrow" aria-hidden="true">→</span></a></li>';
         }
         return $html . '</ul></aside>';
     }

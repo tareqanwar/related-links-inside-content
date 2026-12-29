@@ -221,23 +221,24 @@ final class Plugin
 
     public function editor($post): void
     {
-        wp_nonce_field('rlic_save', 'rlic_nonce');
         $pins = $this->recommendations->manual((int) $post->ID);
-        echo '<div class="rlic-editor" data-post="' . esc_attr($post->ID) . '"><p>' . esc_html__('Choose and order up to 12 links. Hybrid mode uses these first, then fills remaining places with content matches. Preview suggestions from your current draft without publishing. Save the post to keep editorial controls.', 'related-links-inside-content') . '</p>';
-        echo '<input type="hidden" name="rlic_manual" id="rlic-manual" value="' . esc_attr(implode(',', $pins)) . '"><ol id="rlic-pins">';
+        $selected = [];
         foreach ($pins as $id) {
             $target = get_post($id);
-            echo '<li data-id="' . esc_attr($id) . '" data-title="' . esc_attr(Index::eligible($target) ? get_the_title($target) : __('Unavailable post', 'related-links-inside-content')) . '"></li>';
+            $eligible = Index::eligible($target);
+            $selected[] = $eligible ? $this->postSummary($target) : ['id' => $id, 'title' => __('Unavailable post', 'related-links-inside-content'), 'url' => ''];
         }
-        echo '</ol><input type="hidden" name="rlic_dismissed" id="rlic-dismissed" value="' . esc_attr(implode(',', $this->recommendations->dismissed($post->ID))) . '"><input type="hidden" name="rlic_feedback" id="rlic-feedback" value="' . esc_attr(wp_json_encode(get_post_meta($post->ID, '_rlic_feedback', true) ?: new \stdClass())) . '"><p><label for="rlic-search">' . esc_html__('Find a post or page', 'related-links-inside-content') . '</label><br><input type="search" id="rlic-search" class="widefat" autocomplete="off"></p><button type="button" class="button" id="rlic-suggest">' . esc_html__('Refresh automatic suggestions', 'related-links-inside-content') . '</button><label><input type="checkbox" id="rlic-live"> ' . esc_html__('Refresh suggestions as I write', 'related-links-inside-content') . '</label><p id="rlic-status" role="status" aria-live="polite"></p><ul id="rlic-results"></ul>';
-        echo '<p><button type="button" class="button" id="rlic-reset-dismissed">' . esc_html__('Reset dismissed suggestions', 'related-links-inside-content') . '</button></p>';
-        echo '<p><label for="rlic-post-mode">' . esc_html__('Mode for this post', 'related-links-inside-content') . '</label> <select name="rlic_mode" id="rlic-post-mode">';
-        foreach (['' => __('Use site default', 'related-links-inside-content'), 'hybrid' => __('Hybrid', 'related-links-inside-content'), 'manual' => __('Manual', 'related-links-inside-content'), 'automatic' => __('Automatic', 'related-links-inside-content')] as $value => $label) { echo '<option value="' . esc_attr($value) . '" ' . selected(get_post_meta($post->ID, '_rlic_mode', true), $value, false) . '>' . esc_html($label) . '</option>'; }
-        echo '</select></p><p><label for="rlic-post-count">' . esc_html__('Link count for this post (0 = site default)', 'related-links-inside-content') . '</label> <input type="number" min="0" max="12" name="rlic_count" id="rlic-post-count" value="' . esc_attr((int) get_post_meta($post->ID, '_rlic_count', true)) . '"></p><p><label for="rlic-language">' . esc_html__('Content language (blank = detect/integrate)', 'related-links-inside-content') . '</label> <input type="text" maxlength="32" name="rlic_language" id="rlic-language" placeholder="en, fr, bn…" value="' . esc_attr(get_post_meta($post->ID, '_rlic_language', true)) . '"></p>';
-        foreach (['_rlic_exclude' => __('Exclude this post from recommendations', 'related-links-inside-content'), '_rlic_disable_auto' => __('Disable automatic placement on this post', 'related-links-inside-content')] as $key => $label) {
-            echo '<p><label><input type="checkbox" name="' . esc_attr($key) . '" value="1" ' . checked(get_post_meta($post->ID, $key, true), '1', false) . '> ' . esc_html($label) . '</label></p>';
-        }
-        echo '<p>' . esc_html__('Insert the Related Links block, or use this shortcode anywhere:', 'related-links-inside-content') . ' <code>[rlic_related_posts mode="hybrid" count="3"]</code></p><p>' . esc_html__('Legacy shortcodes use the first three manual links.', 'related-links-inside-content') . '</p></div>';
+        $siteSettings = self::settings();
+        $dismissed = $this->recommendations->dismissed($post->ID);
+        $effective = self::effective((int) $post->ID);
+        $modeLabels = ['hybrid' => __('Hybrid', 'related-links-inside-content'), 'manual' => __('Manual', 'related-links-inside-content'), 'automatic' => __('Automatic', 'related-links-inside-content')];
+        /* translators: 1: selection mode, 2: number of displayed links. */
+        $modeSummary = sprintf(__('%1$s · %2$s', 'related-links-inside-content'), $modeLabels[$effective['mode']], sprintf(_n('%d link', '%d links', $effective['count'], 'related-links-inside-content'), $effective['count']));
+        $values = ['mode' => get_post_meta($post->ID, '_rlic_mode', true), 'count' => (int) get_post_meta($post->ID, '_rlic_count', true),
+            'language' => get_post_meta($post->ID, '_rlic_language', true), 'feedback' => get_post_meta($post->ID, '_rlic_feedback', true),
+            '_rlic_exclude' => get_post_meta($post->ID, '_rlic_exclude', true), '_rlic_disable_auto' => get_post_meta($post->ID, '_rlic_disable_auto', true)];
+        $customized = $values['mode'] || $values['count'] || $values['language'] || $values['_rlic_exclude'] || $values['_rlic_disable_auto'];
+        require __DIR__ . '/views/editor.php';
     }
 
     public function save(int $id): void
@@ -283,6 +284,8 @@ final class Plugin
     public function adminAssets(string $hook): void
     {
         if ('settings_page_rlic-settings' === $hook) {
+            wp_enqueue_style('rlic-admin', plugin_dir_url(RLIC_FILE) . 'assets/admin.css', [], RLIC_VERSION);
+            wp_enqueue_style('rlic');
             wp_enqueue_script('rlic-status', plugin_dir_url(RLIC_FILE) . 'assets/status.js', ['wp-api-fetch', 'wp-i18n'], RLIC_VERSION, true);
             wp_set_script_translations('rlic-status', 'related-links-inside-content');
             return;
@@ -293,7 +296,7 @@ final class Plugin
         }
         wp_enqueue_script('rlic-editor', plugin_dir_url(RLIC_FILE) . 'assets/editor.js', ['wp-api-fetch', 'wp-i18n'], RLIC_VERSION, true);
         wp_set_script_translations('rlic-editor', 'related-links-inside-content');
-        wp_enqueue_style('rlic-editor', plugin_dir_url(RLIC_FILE) . 'assets/editor.css', [], RLIC_VERSION);
+        wp_enqueue_style('rlic-admin', plugin_dir_url(RLIC_FILE) . 'assets/admin.css', [], RLIC_VERSION);
     }
 
     public function rebuild(): void
@@ -335,32 +338,7 @@ final class Plugin
             return;
         }
         $settings = self::settings();
-        $stats = $this->index->statistics();
         $health = $this->health();
-        $status = $health['failed'] ? __('needs attention — failed tasks', 'related-links-inside-content') : (($health['scanning'] || $health['pending'] || $health['running']) ? __('processing background tasks', 'related-links-inside-content') : __('ready', 'related-links-inside-content'));
-        echo '<div class="wrap"><h1>' . esc_html__('Related Links Inside Content', 'related-links-inside-content') . '</h1><p>' . esc_html__('Thoughtful internal links. Your content stays on your server.', 'related-links-inside-content') . '</p><form action="options.php" method="post">';
-        settings_fields('rlic');
-        echo '<table class="form-table"><tr><th><label for="rlic-label">' . esc_html__('Heading', 'related-links-inside-content') . '</label></th><td><input id="rlic-label" name="rlic_settings[label]" class="regular-text" value="' . esc_attr($settings['label']) . '"></td></tr><tr><th><label for="rlic-count">' . esc_html__('Number of links', 'related-links-inside-content') . '</label></th><td><input type="number" min="1" max="12" id="rlic-count" name="rlic_settings[count]" value="' . esc_attr($settings['count']) . '"></td></tr><tr><th><label for="rlic-mode">' . esc_html__('Default mode', 'related-links-inside-content') . '</label></th><td><select name="rlic_settings[mode]" id="rlic-mode">';
-        foreach (['hybrid' => __('Hybrid: manual first, then automatic', 'related-links-inside-content'), 'manual' => __('Manual only', 'related-links-inside-content'), 'automatic' => __('Automatic content matching', 'related-links-inside-content')] as $key => $label) {
-            echo '<option value="' . esc_attr($key) . '" ' . selected($settings['mode'], $key, false) . '>' . esc_html($label) . '</option>';
-        }
-        echo '</select></td></tr><tr><th>' . esc_html__('Automatic placement', 'related-links-inside-content') . '</th><td><label><input type="checkbox" name="rlic_settings[automatic]" value="1" ' . checked($settings['automatic'], 1, false) . '> ' . esc_html__('Append related links to posts and pages', 'related-links-inside-content') . '</label><p class="description">' . esc_html__('Off by default. Explicit blocks or shortcodes prevent duplicate automatic insertion.', 'related-links-inside-content') . '</p></td></tr></table>';
-        echo '<table class="form-table"><tr><th><label for="rlic-placement">' . esc_html__('Placement', 'related-links-inside-content') . '</label></th><td><select id="rlic-placement" name="rlic_settings[placement]">';
-        foreach (['end' => __('End of content', 'related-links-inside-content'), 'inline' => __('Between relevant paragraphs', 'related-links-inside-content')] as $value => $label) { echo '<option value="' . esc_attr($value) . '" ' . selected($settings['placement'], $value, false) . '>' . esc_html($label) . '</option>'; }
-        echo '</select></td></tr><tr><th><label for="rlic-gap">' . esc_html__('Paragraph spacing', 'related-links-inside-content') . '</label></th><td><input id="rlic-gap" type="number" min="2" max="20" name="rlic_settings[gap]" value="' . esc_attr($settings['gap']) . '"></td></tr><tr><th><label for="rlic-inline-max">' . esc_html__('Maximum inline links', 'related-links-inside-content') . '</label></th><td><input id="rlic-inline-max" type="number" min="1" max="12" name="rlic_settings[inline_max]" value="' . esc_attr($settings['inline_max']) . '"><p class="description">' . esc_html__('One relevant link per selected paragraph. Nested layouts, lists, quotes and code are skipped. Existing links and repeated destinations are omitted. Background work prepares paragraph matches.', 'related-links-inside-content') . '</p></td></tr></table>';
-        submit_button();
-        $status_message = sprintf(
-            /* translators: 1: number of indexed posts, 2: background index status. */
-            __('Indexed public posts/pages: %1$d. Status: %2$s.', 'related-links-inside-content'),
-            (int) $stats['count'],
-            $status
-        );
-        echo '</form><hr><h2>' . esc_html__('Content index', 'related-links-inside-content') . '</h2><p>' . esc_html($status_message) . '</p><form action="' . esc_url(admin_url('admin-post.php')) . '" method="post"><input type="hidden" name="action" value="rlic_rebuild">';
-        wp_nonce_field('rlic_rebuild');
-        submit_button(__('Rebuild content index', 'related-links-inside-content'), 'secondary');
-        echo '</form><div id="rlic-health" role="status" aria-live="polite"></div><form action="' . esc_url(admin_url('admin-post.php')) . '" method="post"><input type="hidden" name="action" value="rlic_retry">';
-        wp_nonce_field('rlic_retry');
-        submit_button(__('Retry failed tasks', 'related-links-inside-content'), 'secondary');
-        echo '</form><p>' . esc_html__('Automatic suggestions use field-normalized BM25F text relevance and shared categories/tags. Unrelated results are omitted. Indexing requires working WP-Cron; large sites should run WordPress Cron from their existing scheduler.', 'related-links-inside-content') . '</p></div>';
+        require __DIR__ . '/views/settings.php';
     }
 }
