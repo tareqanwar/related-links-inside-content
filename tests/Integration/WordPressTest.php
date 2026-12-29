@@ -617,6 +617,21 @@ final class WordPressTest extends TestCase
         $this->queue->schedule();
     }
 
+    public function testRegisteredWordPressCronHookAdvancesDurableJobs(): void
+    {
+        $this->assertNotNull($this->index->document($this->related));
+        wp_update_post(['ID' => $this->related, 'post_status' => 'private']);
+        $this->assertTrue($this->queue->hasReady());
+        $started = time();
+        do_action_ref_array('rlic_index_batch', []);
+        $this->assertNull($this->index->document($this->related));
+        $this->assertGreaterThanOrEqual($started, (int) get_option('rlic_worker_heartbeat'));
+        $this->assertNotContains($this->related, wp_list_pluck($this->recommendations->get($this->source, 'automatic'), 'ID'));
+        wp_update_post(['ID' => $this->related, 'post_status' => 'publish']);
+        do_action('rlic_index_batch');
+        $this->assertNotNull($this->index->document($this->related));
+    }
+
     private function drain(): void
     {
         for ($i = 0; $i < 20; $i++) {

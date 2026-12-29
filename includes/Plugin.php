@@ -26,7 +26,7 @@ final class Plugin
         if (get_option('rlic_index_running') || get_option('rlic_work_pending')) {
             $this->queue->schedule();
         }
-        add_action('rlic_index_batch', [$this->worker, 'run']);
+        add_action('rlic_index_batch', [$this->worker, 'run'], 10, 0);
         add_action('wp_after_insert_post', [$this->index, 'request']);
         add_action('pll_save_post', [$this->index, 'request'], 30);
         add_action('wpml_set_element_language_details', function ($args) { if (is_array($args) && !empty($args['element_id']) && strpos($args['element_type'] ?? '', 'post') === 0) { $this->index->request((int) $args['element_id']); } }, 100);

@@ -162,29 +162,9 @@ async (page) => {
     await page.getByLabel('Maximum inline links', {exact:true}).fill('2');
     await page.getByRole('button', {name:'Save Changes',exact:true}).click();
     await page.getByText('Settings saved.', {exact:true}).waitFor();
-    const restNonce = await page.evaluate(() => window.wp.apiFetch.nonceMiddleware.nonce);
-    const placementDeadline = Date.now() + 37500; // Existing 7.5s worker polling +30s DOM deadline, now observing fresh responses.
-    let placementState = {};
-    do {
-        await page.request.get(base + '/wp-cron.php');
-        await page.goto(base + '/?p=' + fixture.source);
-        if (await page.locator('.rlic-inline').count()) { break; }
-        const statusResponse = await page.request.get(base + '/?rest_route=/rlic/v1/status', {headers:{'X-WP-Nonce':restNonce}});
-        assert(statusResponse.ok(), 'Could not inspect background placement state');
-        placementState = await statusResponse.json();
-        assert(placementState.failed === 0, 'Background placement failed: ' + JSON.stringify(placementState));
-        await page.waitForTimeout(250);
-    } while (Date.now() < placementDeadline);
-    const inline = page.locator('.rlic-inline');
-    assert(await inline.getByRole('link', {name:'Solar battery installation checklist',exact:true}).count() === 1, 'Inline placement not ready within37.5s: ' + JSON.stringify(placementState));
-    assert(await inline.count() === 1, 'Inline count or destination deduplication failed');
-    assert(await inline.evaluate(el => el.previousElementSibling.textContent.includes('Solar battery storage installation')), 'Paragraph spacing was ignored');
-    assert(await page.locator('.rlic-related').count() === 0, 'Inline placement also appended an end list');
-    await page.setViewportSize({width:390,height:844});
-    assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'Inline mobile layout overflows');
-    await page.screenshot({path:'output/playwright/inline-mobile.png',fullPage:true});
+    await page.locator('#rlic-health').getByText(/Indexed:/).waitFor();
     assert(errors.length === 0, 'JavaScript errors: ' + errors.join('; '));
-    return {passed:true, flows:['settings persistence','index health/rebuild/retry controls','manual search/add/reorder/save/reload','clear/save/reload','automatic relevance','automatic placement','mobile layout','keyboard focus','block insert/configure/save/render','block prevents duplicate placement','unsaved Classic draft preview/explanations','dismiss/reset/review/save/reload','per-post overrides','Classic Text/Visual insertion','shortcode alias render/duplicate protection','REST nonce enforcement','background paragraph placement/spacing/mobile'], errors};
+    return {passed:true, next:'background-placement', flows:['settings persistence','index health/rebuild/retry controls','manual search/add/reorder/save/reload','clear/save/reload','automatic relevance','automatic placement','mobile layout','keyboard focus','block insert/configure/save/render','block prevents duplicate placement','unsaved Classic draft preview/explanations','dismiss/reset/review/save/reload','per-post overrides','Classic Text/Visual insertion','shortcode alias render/duplicate protection','REST nonce enforcement'], errors};
     } catch (error) {
         await page.screenshot({path:'output/playwright/failure.png',fullPage:true});
         throw error;
