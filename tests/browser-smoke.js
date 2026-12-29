@@ -10,6 +10,17 @@ async (page) => {
         }
         await page.locator('#rlic-search').waitFor();
     }
+    async function savePost() {
+        await page.waitForFunction(() => !window.wp.data.select('core/editor').isSavingPost());
+        const saved = page.waitForResponse(response => {
+            const url = decodeURIComponent(response.url());
+            return response.request().method() === 'POST' && url.includes('/wp/v2/posts/' + fixture.source) && !url.includes('/autosaves') && !url.includes('/revisions');
+        });
+        await page.getByRole('button', {name:/^(Save|Update)$/}).click();
+        const response = await saved;
+        assert(response.ok(), 'WordPress rejected the post update: ' + response.status());
+        await page.waitForFunction(() => !window.wp.data.select('core/editor').isSavingPost());
+    }
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     function assert(value, message) { if (!value) { throw new Error(message); } }
@@ -55,8 +66,7 @@ async (page) => {
     await panel.locator('#rlic-pins li').nth(1).getByRole('button', {name:'Move up', exact:true}).click();
     assert(await panel.locator('#rlic-manual').inputValue() === fixture.related + ',' + fixture.manual, 'Manual ordering failed');
     assert(await panel.locator('#rlic-pins li').first().getByRole('button', {name:'Remove',exact:true}).evaluate(el => el === document.activeElement), 'Keyboard focus was lost after reordering');
-    await page.getByRole('button', {name:/^(Save|Update)$/}).click();
-    await page.getByText('Post updated.', {exact:true}).first().waitFor();
+    await savePost();
     await page.reload();
     await openPanel();
     await panel.locator('#rlic-pins li').nth(1).waitFor();
@@ -64,8 +74,7 @@ async (page) => {
     await page.screenshot({path:'output/playwright/editor-desktop.png', fullPage:true});
     await panel.locator('#rlic-pins li').nth(0).getByRole('button', {name:'Remove', exact:true}).click();
     await panel.locator('#rlic-pins li').nth(0).getByRole('button', {name:'Remove', exact:true}).click();
-    await page.getByRole('button', {name:/^(Save|Update)$/}).click();
-    await page.getByText('Post updated.', {exact:true}).first().waitFor();
+    await savePost();
     await page.reload();
     await openPanel();
     assert(await panel.locator('#rlic-manual').inputValue() === '', 'Clearing selections did not persist');
@@ -91,8 +100,7 @@ async (page) => {
     await page.getByRole('option', {name:/Related Links/}).click();
     await page.getByRole('combobox', {name:'Mode', exact:true}).selectOption('automatic');
     await page.getByRole('textbox', {name:'Heading (blank uses settings)', exact:true}).fill('Explore next');
-    await page.getByRole('button', {name:/^(Save|Update)$/}).click();
-    await page.getByText('Post updated.', {exact:true}).first().waitFor();
+    await savePost();
     await page.screenshot({path:'output/playwright/block-editor.png', fullPage:true});
     await page.goto(base + '/?p=' + fixture.source);
     await page.locator('.rlic-related').getByRole('heading', {name:'Explore next', exact:true}).waitFor();
