@@ -13,6 +13,7 @@ async (page) => {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     function assert(value, message) { if (!value) { throw new Error(message); } }
+    try {
     await page.goto(base + '/wp-admin/options-general.php?page=rlic-settings');
     if (page.url().includes('wp-login.php')) {
         await page.getByRole('textbox', { name: 'Username or Email Address' }).fill('rlic_admin');
@@ -31,7 +32,11 @@ async (page) => {
 
     await page.goto(base + '/wp-admin/post.php?post=' + fixture.source + '&action=edit');
     const welcome = page.getByRole('dialog', {name: 'Welcome to the editor'});
-    if (await welcome.isVisible()) { await welcome.getByRole('button', {name: 'Close', exact:true}).click(); }
+    const saveButton = page.getByRole('button', {name:/^(Save|Update)$/});
+    // The welcome guide mounts asynchronously on a fresh WordPress account.
+    await Promise.race([saveButton.waitFor(), welcome.getByRole('button', {name:'Close',exact:true}).waitFor()]);
+    if (await welcome.isVisible()) { await welcome.getByRole('button', {name:'Close', exact:true}).click(); }
+    await saveButton.waitFor();
     const panel = page.locator('.rlic-editor');
     await openPanel();
     await panel.getByRole('searchbox', {name:'Find a post or page'}).fill('sustainable');
@@ -89,4 +94,8 @@ async (page) => {
     await page.locator('.rlic-related').getByRole('link', {name:'Solar battery installation checklist', exact:true}).waitFor();
     assert(errors.length === 0, 'JavaScript errors: ' + errors.join('; '));
     return {passed:true, flows:['settings persistence','manual search/add/reorder/save/reload','clear/save/reload','automatic relevance','automatic placement','mobile layout','keyboard focus','block insert/configure/save/render','block prevents duplicate placement'], errors};
+    } catch (error) {
+        await page.screenshot({path:'output/playwright/failure.png',fullPage:true});
+        throw error;
+    }
 }

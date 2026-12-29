@@ -19,7 +19,10 @@ Path('.local/browser-smoke.js').write_text(Path('tests/browser-smoke.js').read_t
 PY
 npx --no-install playwright-cli --session rlic-acceptance open http://127.0.0.1:18892/wp-login.php --browser chromium
 trap 'npx --no-install playwright-cli --session rlic-acceptance close' EXIT
-npx --no-install playwright-cli --session rlic-acceptance --raw run-code "$(cat .local/browser-smoke.js)" > output/playwright/result.json
+if ! npx --no-install playwright-cli --session rlic-acceptance --raw run-code "$(cat .local/browser-smoke.js)" > output/playwright/result.json; then
+  cat output/playwright/result.json
+  exit 1
+fi
 python3 - <<'PY'
 import json
 result = json.load(open('output/playwright/result.json'))
