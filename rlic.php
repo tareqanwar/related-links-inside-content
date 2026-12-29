@@ -1,113 +1,33 @@
 <?php
-/*
-* Plugin Name: Related Links Inside Content
-* Plugin URI: https://wordpress.org/plugins/related-links-inside-content/
-* Description: Search and add your related post links directly inside your posts using shortcode.
-* Author: Tareq Anwar
-* Author URI: http://www.tareqanwar.com
-* Version: 1.0
-* License: GPLv2
-* License URI: http://www.gnu.org/licenses/gpl-2.0.html 
-* Tags: related post, related link, related sotry
-*/
 
+/**
+ * Plugin Name: Related Links Inside Content
+ * Plugin URI: https://wordpress.org/plugins/related-links-inside-content/
+ * Description: Relevant internal links with private local content matching, manual curation, and a block editor block.
+ * Version: 2.0.0
+ * Requires at least: 6.6
+ * Requires PHP: 7.4
+ * Author: Tareq Anwar
+ * Author URI: https://github.com/tareqanwar
+ * License: GPLv2 or later
+ * License URI: https://www.gnu.org/licenses/gpl-2.0.html
+ * Text Domain: related-links-inside-content
+ */
 
-/*
-GENERAL NOTES
-
- * PHP short tags ( e.g. <?= ?> ) are not used as per the advice from PHP.net
- * Database implementation
- * IMPORTANT: Menu is visible to anyone who has 'administrator' capability, so that means administrator
-              See: http://codex.wordpress.org/Roles_and_Capabilities for information on appropriate settings for different users
-
-*/
-
-//  style sheet.
-
-
-// Make sure that no info is exposed if file is called directly -- Idea taken from Akismet plugin
-if ( !function_exists( 'add_action' ) ) {
-	echo "This page cannot be called directly.";
-	exit;
+defined('ABSPATH') || exit;
+define('RLIC_VERSION', '2.0.0');
+define('RLIC_FILE', __FILE__);
+foreach (['Tokenizer', 'Ranker', 'Index', 'Recommendations', 'Plugin'] as $rlic_class) {
+    require_once __DIR__ . '/includes/' . $rlic_class . '.php';
 }
-
-
-// Adding css files here
-function rlic_tareqanwar_stylesheet_url() {
-	$rlic_tareqanwar_url = plugin_dir_url( __FILE__ ) . 'style.css';
-    echo "<link rel='stylesheet' href='" . $rlic_tareqanwar_url . "' type='text/css' />";
-}
-add_action( 'admin_head', 'rlic_tareqanwar_stylesheet_url' );
-add_action( 'wp_head', 'rlic_tareqanwar_stylesheet_url' );
-
-
-// Adding scripts and enabling ajx using nonce
-function rlic_tareqanwar_js_url($hook) {
-	$rlic_tareqanwar_url = plugin_dir_url( __FILE__ ) . 'script.js';
-    wp_enqueue_script('rlic_tareqanwar_script', $rlic_tareqanwar_url, array('jquery'));
-	wp_localize_script( 'rlic_tareqanwar_script', 'MyAjax', array( 'ajaxurl' => admin_url( 'admin-ajax.php' )) );
-	wp_localize_script( 'rlic_tareqanwar_script', 'rlic_tareqanwar_vars', array( 'rlic_tareqanwar_nonce' => wp_create_nonce ('rlic_tareqanwar_nonce')));
-}
-add_action( 'admin_enqueue_scripts', 'rlic_tareqanwar_js_url' );
-
-// http://codex.wordpress.org/Function_Reference/add_action
-
-/*
-
-******** BEGIN PLUGIN FUNCTIONS ********
-
-*/
-
-
-// showing custom field
-require_once('add_custom_field.php');
-require_once('search_posts.php');
-add_action('wp_ajax_rlic_tareqanwar_get_keyword', 'rlic_tareqanwar_get_keyword');
-
-
-function rlic_tareqanwar_shorten_text($text)
-{
-  $chars_limit = 80;
-  $chars_text = strlen($text);
-  $text = $text." ";
-
-  $text = substr($text,0,$chars_limit);
-  $text = substr($text,0,strrpos($text,' '));
-
-  if ($chars_text > $chars_limit)
-  {
-    $text = $text." ...";
-  }
-  return $text;
-}
-
-/* Related Post One */
-function rlic_tareqanwar_related_post_one( $atts ){
-  $id = get_the_ID();
-  $post_id_one = get_post_meta( $id, 'rlic_tareqanwar_post_link_one', true );
-  
-  if(is_numeric($post_id_one)) 
-    return "<p class='rlic_tareqanwar_link'>Related Story: <a href='" . get_permalink( $post_id_one ) ."' >". rlic_tareqanwar_shorten_text(get_the_title( $post_id_one )) ."</a></p>";
-}
-add_shortcode( 'rlic_related_post_one', 'rlic_tareqanwar_related_post_one' );
-
-/* Related Post Two */
-function rlic_tareqanwar_related_post_two( $atts ){
-  $id = get_the_ID();
-  $post_id_two = get_post_meta( $id, 'rlic_tareqanwar_post_link_two', true );
-  
-  if(is_numeric($post_id_two)) 
-    return "<p class='rlic_tareqanwar_link'>Related Story: <a href='" . get_permalink( $post_id_two ) ."' >".  rlic_tareqanwar_shorten_text(get_the_title( $post_id_two )) ."</a></p>";
-}
-add_shortcode( 'rlic_related_post_two', 'rlic_tareqanwar_related_post_two' );
-
-/* Related Post Three */
-function rlic_tareqanwar_related_post_three( $atts ){
-  $id = get_the_ID();
-  $post_id_three = get_post_meta( $id, 'rlic_tareqanwar_post_link_three', true );
-  
-  if(is_numeric($post_id_three)) 
-    return "<p class='rlic_tareqanwar_link'>Related Story: <a href='" . get_permalink( $post_id_three ) ."' >".  rlic_tareqanwar_shorten_text(get_the_title( $post_id_three )) ."</a></p>";
-}
-add_shortcode( 'rlic_related_post_three', 'rlic_tareqanwar_related_post_three' );
-?>
+add_action('plugins_loaded', static function () {
+    global $wpdb;
+    $tokenizer = new \RLIC\Tokenizer((array) apply_filters('rlic_stopwords', []));
+    $index = new \RLIC\Index($wpdb, $tokenizer);
+    $recommendations = new \RLIC\Recommendations($index, new \RLIC\Ranker());
+    (new \RLIC\Plugin($index, $recommendations))->boot();
+});
+register_activation_hook(__FILE__, ['RLIC\\Index', 'install']);
+register_deactivation_hook(__FILE__, static function () {
+    wp_clear_scheduled_hook('rlic_index_batch');
+});

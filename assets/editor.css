@@ -1,0 +1,6 @@
+.rlic-editor #rlic-pins { padding-inline-start: 1.5rem; }
+.rlic-editor #rlic-pins li { padding-block: .5rem; }
+.rlic-editor #rlic-pins span { display: block; font-weight: 600; margin-block-end: .4rem; overflow-wrap: anywhere; }
+.rlic-editor button { margin-inline-end: .4rem; margin-block-end: .3rem; white-space: normal; text-align: start; }
+.rlic-editor #rlic-results { max-height: 22rem; overflow: auto; }
+.rlic-editor input[type=search] { max-width: 40rem; }

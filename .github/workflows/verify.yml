@@ -1,0 +1,85 @@
+name: Verify
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  wordpress:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['7.4', '8.5']
+        wordpress: ['6.6', '7.2']
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: disposable-root
+          MYSQL_DATABASE: rlic_test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -pdisposable-root"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mysqli, mbstring, pcov
+          coverage: pcov
+          tools: composer, wp-cli
+      - run: composer install --no-interaction --prefer-dist
+      - run: composer audit && composer lint && php -l rlic.php && node --check assets/block.js && node --check assets/editor.js
+      - name: Prepare disposable WordPress
+        env:
+          WP_VERSION: ${{ matrix.wordpress }}
+        run: |
+          set -euo pipefail
+          wp core download --version="$WP_VERSION" --path=/tmp/rlic-wp
+          wp config create --path=/tmp/rlic-wp --dbname=rlic_test --dbuser=root --dbpass=disposable-root --dbhost=127.0.0.1:3306
+          wp core install --path=/tmp/rlic-wp --url=http://127.0.0.1:18892 --title='Related Links Acceptance' --admin_user=rlic_admin --admin_password=rlic-local-browser-only --admin_email=admin@example.test --skip-email
+          ln -s "$GITHUB_WORKSPACE" /tmp/rlic-wp/wp-content/plugins/related-links-inside-content
+          wp plugin activate related-links-inside-content --path=/tmp/rlic-wp
+      - name: Unit and real database integration tests
+        env:
+          RLIC_WP_PATH: /tmp/rlic-wp
+          RLIC_TEST_DISPOSABLE: '1'
+        run: composer test
+      - name: Browser acceptance on modern WordPress
+        if: matrix.php == '8.5' && matrix.wordpress == '7.2'
+        env:
+          RLIC_WP_PATH: /tmp/rlic-wp
+          RLIC_TEST_DISPOSABLE: '1'
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts
+          npm audit
+          PLAYWRIGHT_SKIP_BROWSER_GC=1 npx --no-install playwright-cli install-browser chromium
+          wp option update siteurl http://127.0.0.1:18892 --path=/tmp/rlic-wp
+          wp option update home http://127.0.0.1:18892 --path=/tmp/rlic-wp
+          PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:18892 -t /tmp/rlic-wp > /tmp/rlic-server.log 2>&1 &
+          RLIC_SERVER_PID=$!
+          trap 'kill "$RLIC_SERVER_PID"' EXIT
+          for attempt in $(seq 1 30); do if curl -fsS http://127.0.0.1:18892/wp-login.php > /dev/null; then break; fi; sleep 1; done
+          bash scripts/browser.sh
+      - name: Package and validate installation archive
+        run: python3 scripts/package.py && unzip -t dist/related-links-inside-content-2.0.0.zip
+      - name: Official WordPress Plugin Check
+        if: matrix.php == '8.5' && matrix.wordpress == '7.2'
+        run: |
+          set -euo pipefail
+          wp plugin install plugin-check --version=2.2.0 --activate --path=/tmp/rlic-wp
+          unzip -q dist/related-links-inside-content-2.0.0.zip -d /tmp/rlic-package
+          wp plugin check /tmp/rlic-package/related-links-inside-content --path=/tmp/rlic-wp --mode=update --format=strict-json > output/plugin-check.json
+          python3 -c 'import json; r=json.load(open("output/plugin-check.json")); assert not any(x["type"]=="ERROR" for x in r), r; print("Plugin Check: no errors; warnings:", len(r))'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: evidence-php${{ matrix.php }}-wp${{ matrix.wordpress }}
+          path: |
+            coverage/clover.xml
+            dist/*.zip
+            output/playwright/
+            output/plugin-check.json

@@ -1,0 +1,16 @@
+{
+  "$schema":"https://schemas.wp.org/trunk/block.json",
+  "apiVersion":3,
+  "name":"rlic/related-posts",
+  "version":"2.0.0",
+  "title":"Related Links",
+  "category":"widgets",
+  "icon":"admin-links",
+  "description":"Manual, automatic, or hybrid links to relevant content.",
+  "textdomain":"related-links-inside-content",
+  "usesContext":["postId","postType"],
+  "attributes":{"mode":{"type":"string","default":"hybrid","enum":["manual","automatic","hybrid"]},"count":{"type":"number","default":3},"label":{"type":"string","default":""}},
+  "supports":{"html":false,"customClassName":false},
+  "style":"rlic",
+  "editorScript":"rlic-block"
+}

@@ -1,0 +1,11 @@
+{
+  "name":"tareqanwar/related-links-inside-content",
+  "description":"Private, local content recommendations for WordPress",
+  "type":"wordpress-plugin",
+  "license":"GPL-2.0-or-later",
+  "require":{"php":">=7.4"},
+  "require-dev":{"phpunit/phpunit":"^9.6"},
+  "config":{"platform":{"php":"7.4.33"}},
+  "autoload":{"psr-4":{"RLIC\\":"includes/"}},
+  "scripts":{"test":"phpunit","lint":"find includes tests -name '*.php' -print0 | xargs -0 -n1 php -l"}
+}

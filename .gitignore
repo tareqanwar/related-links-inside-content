@@ -1,0 +1,9 @@
+/vendor/
+/node_modules/
+/.phpunit.cache/
+/coverage/
+/dist/
+/.local/
+.DS_Store
+/output/
+/.playwright-cli/

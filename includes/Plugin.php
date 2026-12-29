@@ -1,0 +1,242 @@
+<?php
+
+namespace RLIC;
+
+/** Application boundary: WordPress hooks, permissions, settings and editor UI. */
+final class Plugin
+{
+    private $index;
+    private $recommendations;
+
+    public function __construct(Index $index, Recommendations $recommendations)
+    {
+        $this->index = $index;
+        $this->recommendations = $recommendations;
+    }
+
+    public function boot(): void
+    {
+        if (get_option('rlic_schema') !== RLIC_VERSION) {
+            Index::install();
+        }
+        if (get_option('rlic_index_running')) {
+            Index::schedule();
+        }
+        add_action('rlic_index_batch', [$this->index, 'batch']);
+        add_action('wp_after_insert_post', [$this->index, 'update']);
+        add_action('before_delete_post', [$this->index, 'remove']);
+        add_action('set_object_terms', function ($id) {
+            $this->index->invalidate();
+        });
+        foreach (['added_post_meta', 'updated_post_meta', 'deleted_post_meta'] as $hook) {
+            add_action($hook, function ($meta_id, $post_id, $key) {
+                if ('_rlic_exclude' === $key) {
+                    $this->index->update((int) $post_id);
+                }
+            }, 10, 3);
+        }
+        add_action('init', [$this, 'register']);
+        add_action('rest_api_init', [$this, 'routes']);
+        add_action('add_meta_boxes', [$this, 'metaBoxes']);
+        add_action('save_post', [$this, 'save']);
+        add_action('admin_enqueue_scripts', [$this, 'adminAssets']);
+        add_action('wp_enqueue_scripts', [$this, 'styles']);
+        add_action('admin_menu', function () {
+            add_options_page(__('Related Links', 'related-links-inside-content'), __('Related Links', 'related-links-inside-content'), 'manage_options', 'rlic-settings', [$this, 'settingsPage']);
+        });
+        add_action('admin_init', function () {
+            register_setting('rlic', 'rlic_settings', ['type' => 'array', 'sanitize_callback' => [$this, 'sanitizeSettings']]);
+        });
+        add_action('admin_post_rlic_rebuild', [$this, 'rebuild']);
+        add_filter('the_content', [$this, 'append'], 20);
+        add_filter('plugin_action_links_' . plugin_basename(RLIC_FILE), function ($links) {
+            array_unshift($links, '<a href="' . esc_url(admin_url('options-general.php?page=rlic-settings')) . '">' . esc_html__('Settings', 'related-links-inside-content') . '</a>');
+            return $links;
+        });
+    }
+
+    public static function settings(): array
+    {
+        $saved = get_option('rlic_settings', []);
+        return wp_parse_args(is_array($saved) ? $saved : [], ['label' => get_option('rlic-tareqanwar-releted-story-text') ?: __('Related Story', 'related-links-inside-content'), 'count' => 3, 'mode' => 'hybrid', 'automatic' => 0]);
+    }
+
+    public function sanitizeSettings($input): array
+    {
+        $input = is_array($input) ? $input : [];
+        return ['label' => sanitize_text_field(is_scalar($input['label'] ?? '') ? (string) ($input['label'] ?? '') : '') ?: __('Related Story', 'related-links-inside-content'),
+            'count' => max(1, min(12, absint($input['count'] ?? 3))),
+            'mode' => in_array($input['mode'] ?? '', ['manual', 'automatic', 'hybrid'], true) ? $input['mode'] : 'hybrid',
+            'automatic' => empty($input['automatic']) ? 0 : 1];
+    }
+
+    public function register(): void
+    {
+        $url = plugin_dir_url(RLIC_FILE);
+        wp_register_style('rlic', $url . 'assets/style.css', [], RLIC_VERSION);
+        wp_register_script('rlic-block', $url . 'assets/block.js', ['wp-blocks', 'wp-element', 'wp-block-editor', 'wp-components', 'wp-i18n', 'wp-server-side-render'], RLIC_VERSION, true);
+        wp_set_script_translations('rlic-block', 'related-links-inside-content');
+        register_block_type(__DIR__ . '/../assets/block', ['render_callback' => function ($attributes, $content, $block) {
+            $id = (int) ($block->context['postId'] ?? get_the_ID());
+            return $this->recommendations->render($id, $attributes['mode'] ?? 'hybrid', (int) ($attributes['count'] ?? 3), $attributes['label'] ?? '');
+        }]);
+        add_shortcode('rlic_related_posts', function ($attributes) {
+            $settings = self::settings();
+            $attributes = shortcode_atts(['mode' => $settings['mode'], 'count' => $settings['count'], 'label' => ''], $attributes, 'rlic_related_posts');
+            return $this->recommendations->render((int) get_the_ID(), (string) $attributes['mode'], (int) $attributes['count'], (string) $attributes['label']);
+        });
+        foreach (['one', 'two', 'three'] as $slot) {
+            add_shortcode('rlic_related_post_' . $slot, function () use ($slot) {
+                return $this->recommendations->legacy($slot);
+            });
+        }
+    }
+
+    public function styles(): void
+    {
+        if (is_singular(Index::types())) {
+            wp_enqueue_style('rlic', plugin_dir_url(RLIC_FILE) . 'assets/style.css', [], RLIC_VERSION);
+        }
+    }
+
+    public function append(string $content): string
+    {
+        $id = (int) get_the_ID();
+        $settings = self::settings();
+        if (
+            !$settings['automatic'] || is_admin() || is_feed() || !is_singular(Index::types()) || !in_the_loop() || !is_main_query()
+            || get_post_meta($id, '_rlic_disable_auto', true) || has_block('rlic/related-posts', get_post($id))
+            || has_shortcode(get_post_field('post_content', $id), 'rlic_related_posts') || preg_match('/\[rlic_related_post_(one|two|three)\b/', get_post_field('post_content', $id))
+        ) {
+            return $content;
+        }
+        return $content . $this->recommendations->render($id, $settings['mode'], (int) $settings['count']);
+    }
+
+    public function routes(): void
+    {
+        register_rest_route('rlic/v1', '/search', ['methods' => 'GET', 'permission_callback' => static function ($request) {
+            return current_user_can('edit_post', absint($request['post']));
+        },
+            'args' => ['post' => ['required' => true, 'type' => 'integer'], 'search' => ['type' => 'string', 'default' => '', 'sanitize_callback' => 'sanitize_text_field']],
+            'callback' => [$this, 'search']]);
+        register_rest_route('rlic/v1', '/suggestions/(?P<id>\d+)', ['methods' => 'GET', 'permission_callback' => static function ($request) {
+            return current_user_can('edit_post', absint($request['id']));
+        },
+            'callback' => function ($request) {
+                return array_map([$this, 'postSummary'], $this->recommendations->get(absint($request['id']), 'automatic', 12));
+            }]);
+    }
+
+    public function postSummary($post): array
+    {
+        return ['id' => (int) $post->ID, 'title' => html_entity_decode(wp_strip_all_tags(get_the_title($post)), ENT_QUOTES, 'UTF-8'), 'url' => get_permalink($post)];
+    }
+
+    public function search($request): array
+    {
+        $search = (string) $request['search'];
+        if (strlen(trim($search)) < 2) {
+            return [];
+        }
+        $query = new \WP_Query(['s' => $search, 'post_type' => Index::types(), 'post_status' => 'publish', 'has_password' => false, 'post__not_in' => [absint($request['post'])], 'posts_per_page' => 20, 'no_found_rows' => true,
+            'meta_query' => ['relation' => 'OR', ['key' => '_rlic_exclude', 'compare' => 'NOT EXISTS'], ['key' => '_rlic_exclude', 'value' => '0']]]);
+        return array_values(array_map([$this, 'postSummary'], array_filter($query->posts, ['RLIC\\Index', 'eligible'])));
+    }
+
+    public function metaBoxes(): void
+    {
+        foreach (Index::types() as $type) {
+            add_meta_box('rlic-editor', __('Related Links', 'related-links-inside-content'), [$this, 'editor'], $type, 'normal', 'default', ['__block_editor_compatible_meta_box' => true]);
+        }
+    }
+
+    public function editor($post): void
+    {
+        wp_nonce_field('rlic_save', 'rlic_nonce');
+        $pins = $this->recommendations->manual((int) $post->ID);
+        echo '<div class="rlic-editor" data-post="' . esc_attr($post->ID) . '"><p>' . esc_html__('Choose and order up to 12 links. Hybrid mode uses these first, then fills remaining places with content matches. Save or update your post before refreshing automatic suggestions.', 'related-links-inside-content') . '</p>';
+        echo '<input type="hidden" name="rlic_manual" id="rlic-manual" value="' . esc_attr(implode(',', $pins)) . '"><ol id="rlic-pins">';
+        foreach ($pins as $id) {
+            $target = get_post($id);
+            echo '<li data-id="' . esc_attr($id) . '" data-title="' . esc_attr(Index::eligible($target) ? get_the_title($target) : __('Unavailable post', 'related-links-inside-content')) . '"></li>';
+        }
+        echo '</ol><p><label for="rlic-search">' . esc_html__('Find a post or page', 'related-links-inside-content') . '</label><br><input type="search" id="rlic-search" class="widefat" autocomplete="off"></p><button type="button" class="button" id="rlic-suggest">' . esc_html__('Refresh automatic suggestions', 'related-links-inside-content') . '</button><p id="rlic-status" role="status" aria-live="polite"></p><ul id="rlic-results"></ul>';
+        foreach (['_rlic_exclude' => __('Exclude this post from recommendations', 'related-links-inside-content'), '_rlic_disable_auto' => __('Disable automatic placement on this post', 'related-links-inside-content')] as $key => $label) {
+            echo '<p><label><input type="checkbox" name="' . esc_attr($key) . '" value="1" ' . checked(get_post_meta($post->ID, $key, true), '1', false) . '> ' . esc_html($label) . '</label></p>';
+        }
+        echo '<p>' . esc_html__('Insert the Related Links block, or use this shortcode anywhere:', 'related-links-inside-content') . ' <code>[rlic_related_posts mode="hybrid" count="3"]</code></p><p>' . esc_html__('Legacy shortcodes use the first three manual links.', 'related-links-inside-content') . '</p></div>';
+    }
+
+    public function save(int $id): void
+    {
+        if (
+            wp_is_post_revision($id) || wp_is_post_autosave($id) || (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE) || !current_user_can('edit_post', $id)
+            || !isset($_POST['rlic_nonce']) || !is_string($_POST['rlic_nonce']) || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['rlic_nonce'])), 'rlic_save') || !isset($_POST['rlic_manual']) || !is_string($_POST['rlic_manual'])
+        ) {
+            return;
+        }
+        $ids = array_values(array_unique(array_filter(array_map('absint', explode(',', sanitize_text_field(wp_unslash($_POST['rlic_manual'])))), static function ($target) use ($id) {
+            return $target > 0 && $target !== $id && Index::eligible(get_post($target));
+        })));
+        $ids = array_slice($ids, 0, 12);
+        update_post_meta($id, '_rlic_manual', $ids);
+        foreach (['one', 'two', 'three'] as $i => $slot) {
+            update_post_meta($id, 'rlic_tareqanwar_post_link_' . $slot, $ids[$i] ?? 0);
+        }
+        foreach (['_rlic_exclude', '_rlic_disable_auto'] as $key) {
+            update_post_meta($id, $key, isset($_POST[$key]) && '1' === $_POST[$key] ? '1' : '0');
+        }
+    }
+
+    public function adminAssets(string $hook): void
+    {
+        $screen = get_current_screen();
+        if (!in_array($hook, ['post.php', 'post-new.php'], true) || !$screen || !in_array($screen->post_type, Index::types(), true)) {
+            return;
+        }
+        wp_enqueue_script('rlic-editor', plugin_dir_url(RLIC_FILE) . 'assets/editor.js', ['wp-api-fetch', 'wp-i18n'], RLIC_VERSION, true);
+        wp_set_script_translations('rlic-editor', 'related-links-inside-content');
+        wp_enqueue_style('rlic-editor', plugin_dir_url(RLIC_FILE) . 'assets/editor.css', [], RLIC_VERSION);
+    }
+
+    public function rebuild(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(esc_html__('Permission denied.', 'related-links-inside-content'), '', ['response' => 403]);
+        }
+        check_admin_referer('rlic_rebuild');
+        update_option('rlic_index_cursor', 0, false);
+        update_option('rlic_index_running', 1, false);
+        Index::schedule();
+        wp_safe_redirect(admin_url('options-general.php?page=rlic-settings&rebuilding=1'));
+        exit;
+    }
+
+    public function settingsPage(): void
+    {
+        if (!current_user_can('manage_options')) {
+            return;
+        }
+        $settings = self::settings();
+        $stats = $this->index->statistics();
+        echo '<div class="wrap"><h1>' . esc_html__('Related Links Inside Content', 'related-links-inside-content') . '</h1><p>' . esc_html__('Thoughtful internal links. Your content stays on your server.', 'related-links-inside-content') . '</p><form action="options.php" method="post">';
+        settings_fields('rlic');
+        echo '<table class="form-table"><tr><th><label for="rlic-label">' . esc_html__('Heading', 'related-links-inside-content') . '</label></th><td><input id="rlic-label" name="rlic_settings[label]" class="regular-text" value="' . esc_attr($settings['label']) . '"></td></tr><tr><th><label for="rlic-count">' . esc_html__('Number of links', 'related-links-inside-content') . '</label></th><td><input type="number" min="1" max="12" id="rlic-count" name="rlic_settings[count]" value="' . esc_attr($settings['count']) . '"></td></tr><tr><th><label for="rlic-mode">' . esc_html__('Default mode', 'related-links-inside-content') . '</label></th><td><select name="rlic_settings[mode]" id="rlic-mode">';
+        foreach (['hybrid' => __('Hybrid: manual first, then automatic', 'related-links-inside-content'), 'manual' => __('Manual only', 'related-links-inside-content'), 'automatic' => __('Automatic content matching', 'related-links-inside-content')] as $key => $label) {
+            echo '<option value="' . esc_attr($key) . '" ' . selected($settings['mode'], $key, false) . '>' . esc_html($label) . '</option>';
+        }
+        echo '</select></td></tr><tr><th>' . esc_html__('Automatic placement', 'related-links-inside-content') . '</th><td><label><input type="checkbox" name="rlic_settings[automatic]" value="1" ' . checked($settings['automatic'], 1, false) . '> ' . esc_html__('Append related links to posts and pages', 'related-links-inside-content') . '</label><p class="description">' . esc_html__('Off by default. Explicit blocks or shortcodes prevent duplicate automatic insertion.', 'related-links-inside-content') . '</p></td></tr></table>';
+        submit_button();
+        $status_message = sprintf(
+            /* translators: 1: number of indexed posts, 2: background index status. */
+            __('Indexed public posts/pages: %1$d. Status: %2$s.', 'related-links-inside-content'),
+            (int) $stats['count'],
+            get_option('rlic_index_running') ? __('building — WordPress Cron processes 20 posts per batch', 'related-links-inside-content') : __('ready', 'related-links-inside-content')
+        );
+        echo '</form><hr><h2>' . esc_html__('Content index', 'related-links-inside-content') . '</h2><p>' . esc_html($status_message) . '</p><form action="' . esc_url(admin_url('admin-post.php')) . '" method="post"><input type="hidden" name="action" value="rlic_rebuild">';
+        wp_nonce_field('rlic_rebuild');
+        submit_button(__('Rebuild content index', 'related-links-inside-content'), 'secondary');
+        echo '</form><p>' . esc_html__('Automatic suggestions use weighted BM25 text relevance and shared categories/tags. Unrelated results are omitted. Indexing requires working WP-Cron; large sites should run WordPress Cron from their existing scheduler.', 'related-links-inside-content') . '</p></div>';
+    }
+}

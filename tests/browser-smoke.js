@@ -1,0 +1,92 @@
+async (page) => {
+    const fixture = __FIXTURE__;
+    const base = 'http://127.0.0.1:18892';
+    async function openPanel() {
+        await page.getByRole('button', {name:/^(Save|Update)$/}).waitFor();
+        const toggle = page.getByRole('button', {name:'Meta Boxes', exact:true});
+        if (await toggle.count()) {
+            await toggle.waitFor();
+            if (await toggle.getAttribute('aria-expanded') !== 'true') { await toggle.press('Enter'); }
+        }
+        await page.locator('#rlic-search').waitFor();
+    }
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    function assert(value, message) { if (!value) { throw new Error(message); } }
+    await page.goto(base + '/wp-admin/options-general.php?page=rlic-settings');
+    if (page.url().includes('wp-login.php')) {
+        await page.getByRole('textbox', { name: 'Username or Email Address' }).fill('rlic_admin');
+        await page.getByRole('textbox', { name: 'Password', exact: true }).fill('rlic-local-browser-only');
+        await page.getByRole('button', { name: 'Log In', exact: true }).click();
+    }
+    await page.getByLabel('Heading', { exact: true }).fill('Read next');
+    await page.getByLabel('Number of links', { exact: true }).fill('3');
+    await page.getByLabel('Default mode', { exact: true }).selectOption('hybrid');
+    await page.getByRole('checkbox', { name: 'Append related links to posts and pages' }).check();
+    await page.getByRole('button', { name: 'Save Changes', exact: true }).click();
+    await page.getByText('Settings saved.', { exact: true }).waitFor();
+    await page.reload();
+    assert(await page.getByLabel('Heading', { exact: true }).inputValue() === 'Read next', 'Heading did not persist');
+    await page.screenshot({path: 'output/playwright/settings-desktop.png', fullPage: true});
+
+    await page.goto(base + '/wp-admin/post.php?post=' + fixture.source + '&action=edit');
+    const welcome = page.getByRole('dialog', {name: 'Welcome to the editor'});
+    if (await welcome.isVisible()) { await welcome.getByRole('button', {name: 'Close', exact:true}).click(); }
+    const panel = page.locator('.rlic-editor');
+    await openPanel();
+    await panel.getByRole('searchbox', {name:'Find a post or page'}).fill('sustainable');
+    await panel.locator('#rlic-results').getByRole('button', {name:'Editor selection: sustainable home design', exact:true}).click();
+    await panel.getByRole('button', {name:'Refresh automatic suggestions', exact:true}).click();
+    const suggestion = panel.locator('#rlic-results').getByRole('button', {name:'Solar battery installation checklist', exact:true});
+    await suggestion.waitFor();
+    assert(!await panel.locator('#rlic-results').getByRole('button', {name:'Editor selection: sustainable home design', exact:true}).count(), 'Incidental single-word match leaked into automatic results');
+    await suggestion.click();
+    await panel.locator('#rlic-pins li').nth(1).getByRole('button', {name:'Move up', exact:true}).click();
+    assert(await panel.locator('#rlic-manual').inputValue() === fixture.related + ',' + fixture.manual, 'Manual ordering failed');
+    assert(await panel.locator('#rlic-pins li').first().getByRole('button', {name:'Remove',exact:true}).evaluate(el => el === document.activeElement), 'Keyboard focus was lost after reordering');
+    await page.getByRole('button', {name:/^(Save|Update)$/}).click();
+    await page.getByText('Post updated.', {exact:true}).first().waitFor();
+    await page.reload();
+    await openPanel();
+    await panel.locator('#rlic-pins li').nth(1).waitFor();
+    assert(await panel.locator('#rlic-manual').inputValue() === fixture.related + ',' + fixture.manual, 'Selections did not survive reload');
+    await page.screenshot({path:'output/playwright/editor-desktop.png', fullPage:true});
+    await panel.locator('#rlic-pins li').nth(0).getByRole('button', {name:'Remove', exact:true}).click();
+    await panel.locator('#rlic-pins li').nth(0).getByRole('button', {name:'Remove', exact:true}).click();
+    await page.getByRole('button', {name:/^(Save|Update)$/}).click();
+    await page.getByText('Post updated.', {exact:true}).first().waitFor();
+    await page.reload();
+    await openPanel();
+    assert(await panel.locator('#rlic-manual').inputValue() === '', 'Clearing selections did not persist');
+
+    await page.goto(base + '/?p=' + fixture.source);
+    const related = page.locator('.rlic-related');
+    await related.getByRole('link', {name:'Solar battery installation checklist', exact:true}).waitFor();
+    assert(await related.count() === 1, 'Automatic placement duplicated');
+    assert(await related.getByRole('heading', {name:'Read next'}).count() === 1, 'Saved heading not rendered');
+    assert(!await related.getByRole('link', {name:'Editor selection: sustainable home design', exact:true}).count(), 'Unrelated result rendered');
+    await page.screenshot({path:'output/playwright/frontend-desktop.png', fullPage:true});
+    await page.setViewportSize({width:390,height:844});
+    await page.screenshot({path:'output/playwright/frontend-mobile.png', fullPage:true});
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'Mobile page overflows');
+    await related.getByRole('link').first().focus();
+    await related.getByRole('link').first().press('Tab');
+    await page.keyboard.press('Shift+Tab');
+    assert(await related.getByRole('link').first().evaluate(el => getComputedStyle(el).outlineStyle !== 'none'), 'Keyboard focus has no visible outline');
+    await page.setViewportSize({width:1280,height:900});
+    await page.goto(base + '/wp-admin/post.php?post=' + fixture.source + '&action=edit');
+    await page.getByRole('button', {name:'Block Inserter', exact:true}).click();
+    await page.getByRole('searchbox', {name:'Search', exact:true}).fill('Related Links');
+    await page.getByRole('option', {name:/Related Links/}).click();
+    await page.getByRole('combobox', {name:'Mode', exact:true}).selectOption('automatic');
+    await page.getByRole('textbox', {name:'Heading (blank uses settings)', exact:true}).fill('Explore next');
+    await page.getByRole('button', {name:/^(Save|Update)$/}).click();
+    await page.getByText('Post updated.', {exact:true}).first().waitFor();
+    await page.screenshot({path:'output/playwright/block-editor.png', fullPage:true});
+    await page.goto(base + '/?p=' + fixture.source);
+    await page.locator('.rlic-related').getByRole('heading', {name:'Explore next', exact:true}).waitFor();
+    assert(await page.locator('.rlic-related').count() === 1, 'Explicit block duplicated automatic placement');
+    await page.locator('.rlic-related').getByRole('link', {name:'Solar battery installation checklist', exact:true}).waitFor();
+    assert(errors.length === 0, 'JavaScript errors: ' + errors.join('; '));
+    return {passed:true, flows:['settings persistence','manual search/add/reorder/save/reload','clear/save/reload','automatic relevance','automatic placement','mobile layout','keyboard focus','block insert/configure/save/render','block prevents duplicate placement'], errors};
+}
