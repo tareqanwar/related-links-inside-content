@@ -162,15 +162,21 @@ async (page) => {
     await page.getByLabel('Maximum inline links', {exact:true}).fill('2');
     await page.getByRole('button', {name:'Save Changes',exact:true}).click();
     await page.getByText('Settings saved.', {exact:true}).waitFor();
-    for (let attempt = 0; attempt < 30; attempt++) {
+    const restNonce = await page.evaluate(() => window.wp.apiFetch.nonceMiddleware.nonce);
+    const placementDeadline = Date.now() + 37500; // Existing 7.5s worker polling +30s DOM deadline, now observing fresh responses.
+    let placementState = {};
+    do {
         await page.request.get(base + '/wp-cron.php');
-        const state = await page.evaluate(() => window.wp.apiFetch({path:'/rlic/v1/status'}));
-        if (!state.pending && !state.running && !state.scanning) { break; }
+        await page.goto(base + '/?p=' + fixture.source);
+        if (await page.locator('.rlic-inline').count()) { break; }
+        const statusResponse = await page.request.get(base + '/?rest_route=/rlic/v1/status', {headers:{'X-WP-Nonce':restNonce}});
+        assert(statusResponse.ok(), 'Could not inspect background placement state');
+        placementState = await statusResponse.json();
+        assert(placementState.failed === 0, 'Background placement failed: ' + JSON.stringify(placementState));
         await page.waitForTimeout(250);
-    }
-    await page.goto(base + '/?p=' + fixture.source);
+    } while (Date.now() < placementDeadline);
     const inline = page.locator('.rlic-inline');
-    await inline.getByRole('link', {name:'Solar battery installation checklist',exact:true}).waitFor();
+    assert(await inline.getByRole('link', {name:'Solar battery installation checklist',exact:true}).count() === 1, 'Inline placement not ready within37.5s: ' + JSON.stringify(placementState));
     assert(await inline.count() === 1, 'Inline count or destination deduplication failed');
     assert(await inline.evaluate(el => el.previousElementSibling.textContent.includes('Solar battery storage installation')), 'Paragraph spacing was ignored');
     assert(await page.locator('.rlic-related').count() === 0, 'Inline placement also appended an end list');

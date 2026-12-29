@@ -582,6 +582,13 @@ final class WordPressTest extends TestCase
         $this->assertStringContainsString($p4 . '<p class="rlic_tareqanwar_link rlic-inline">Continue: <a href="' . esc_url(get_permalink($cake)), $rendered);
         $this->assertSame($html, preg_replace('~<p class="rlic_tareqanwar_link rlic-inline">.*?</p>~s', '', $rendered));
         $this->assertSame($before, $this->index->statistics()['revision']);
+        $snapshot = $this->store->get($this->source);
+        $stale = $snapshot['contexts']; $stale['layout'] = [3, 2];
+        $this->assertTrue($this->store->put($this->source, $snapshot['source_hash'], $snapshot['scores'], (int) $this->index->statistics()['revision'], $snapshot['details'], $stale));
+        $this->assertStringContainsString('rlic-related', $this->plugin->append($html), 'A stale layout serves the durable fallback and queues recovery.');
+        $this->assertTrue($this->queue->hasReady());
+        $this->drain();
+        $this->assertSame(2, substr_count($this->plugin->append($html), 'rlic-inline'), 'A subsequent reader request sees the completed context refresh.');
         $this->assertSame(1, substr_count($this->plugin->append('<a href="' . get_permalink($this->related) . '">Already linked</a>' . $html), 'rlic-inline'));
         wp_update_post(['ID' => $cake, 'post_status' => 'private']);
         $this->assertStringNotContainsString('href="' . esc_url(get_permalink($cake)) . '"', $this->plugin->append($html));

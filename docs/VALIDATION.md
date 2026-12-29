@@ -1,6 +1,6 @@
 # 2.3 acceptance record
 
-Local acceptance: WordPress7.2, PHP8.5.9, MariaDB10.11.14 on an isolated disposable installation. All35 PHP tests /391 assertions pass. The frozen candidate reuses the existing required matrix (PHP7.4/8.5 × WordPress6.6/7.2); exact-candidate CI and publication receipts are recorded in the handoff/GitHub release. Local evidence is separate from compatibility CI and WordPress.org publication.
+Local acceptance: WordPress7.2, PHP8.5.9, MariaDB10.11.14 on an isolated disposable installation. All35 PHP tests /395 assertions pass. The frozen candidate reuses the existing required matrix (PHP7.4/8.5 × WordPress6.6/7.2); exact-candidate CI and publication receipts are recorded in the handoff/GitHub release. Local evidence is separate from compatibility CI and WordPress.org publication.
 
 Measured PHP class line coverage is95.21% (935/982), below the100% target. Ranker, Tokenizer, Evaluator, Paragraphs and Worker measured lines are100%; Index96.10%, Language94.59%, Plugin91.06%, Queue90.10%, Recommendations97.35%, Store97.87%. PCOV does not measure branches. Commands/bootstrap do not appear in this line instrumentation, despite the runtime coverage configuration; their real CLI operations and activation/schema behavior have separate boundary checks. JavaScript statement/branch coverage is unmeasured. Browser acceptance is not a substitute for those coverage gaps. No file or assertion was suppressed to inflate coverage.
 

@@ -25,6 +25,7 @@ PY
 npx --no-install playwright-cli --session rlic-acceptance open http://127.0.0.1:18892/wp-login.php --browser chromium
 trap 'npx --no-install playwright-cli --session rlic-acceptance close' EXIT
 if ! npx --no-install playwright-cli --session rlic-acceptance --raw run-code "$(cat .local/browser-smoke.js)" > output/playwright/result.json; then
+  if command -v wp >/dev/null 2>&1; then wp rlic status --path="$RLIC_WP_PATH" > output/playwright/background-status.json; else php .local/wp-cli.phar rlic status --path="$RLIC_WP_PATH" > output/playwright/background-status.json; fi
   cat output/playwright/result.json
   exit 1
 fi
