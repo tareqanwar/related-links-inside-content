@@ -180,7 +180,8 @@ async (page) => {
     await page.getByRole('searchbox', {name:'Search', exact:true}).fill('Related Links');
     await page.getByRole('option', {name:/Related Links/}).click();
     await page.getByRole('combobox', {name:'Mode',exact:true}).selectOption('manual');
-    await page.getByText('No public links to show yet. Choose manual links or find draft suggestions in the Related Links panel.',{exact:true}).waitFor();
+    const blockCanvas = await page.locator('iframe[name="editor-canvas"]').count() ? page.frameLocator('iframe[name="editor-canvas"]') : page;
+    await blockCanvas.getByText('No public links to show yet. Choose manual links or find draft suggestions in the Related Links panel.',{exact:true}).waitFor();
     await page.getByRole('combobox', {name:'Mode', exact:true}).selectOption('automatic');
     await page.getByRole('textbox', {name:'Heading (blank uses settings)', exact:true}).fill('Explore next');
     await savePost();
