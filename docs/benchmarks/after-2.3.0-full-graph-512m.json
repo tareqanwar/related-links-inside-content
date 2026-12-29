@@ -1,0 +1,103 @@
+{
+    "database_container_limit_mib": 512,
+    "innodb_buffer_mib": 64,
+    "version": "2.3.0",
+    "php": "8.5.9",
+    "wordpress": "7.2",
+    "database": "10.11.14",
+    "fixture": "deterministic-v1: 20 domains \u00d7 5 subtopics, 150 body tokens, title/excerpt weights, unique case IDs; no taxonomy terms",
+    "workload": "20 distinct sources; plugin get(automatic,3), cold PHP object/result cache then warm result; excludes HTTP/bootstrap/page cache; database buffer not flushed",
+    "sizes": {
+        "1000": {
+            "stored_lists": 1000,
+            "reverse_edges": 49062,
+            "rows": 1000,
+            "postings": 16000,
+            "cold": {
+                "p50_ms": 5.277,
+                "p95_ms": 6.004,
+                "min_ms": 4.967,
+                "max_ms": 6.261,
+                "median_queries": 8,
+                "max_queries": 8,
+                "results_min": 3,
+                "results_max": 3
+            },
+            "warm": {
+                "p50_ms": 5.599,
+                "p95_ms": 6.997,
+                "min_ms": 4.899,
+                "max_ms": 7.717,
+                "median_queries": 8,
+                "max_queries": 8,
+                "results_min": 3,
+                "results_max": 3
+            },
+            "peak_php_bytes": 56688640,
+            "elapsed_seconds": 1.8,
+            "background_refresh_p50_ms": 21.443,
+            "background_refresh_p95_ms": 26.256
+        },
+        "10000": {
+            "stored_lists": 10000,
+            "reverse_edges": 600000,
+            "rows": 10000,
+            "postings": 160000,
+            "cold": {
+                "p50_ms": 6.487,
+                "p95_ms": 12.112,
+                "min_ms": 6.185,
+                "max_ms": 12.641,
+                "median_queries": 8,
+                "max_queries": 8,
+                "results_min": 3,
+                "results_max": 3
+            },
+            "warm": {
+                "p50_ms": 5.905,
+                "p95_ms": 8.576,
+                "min_ms": 5.66,
+                "max_ms": 14.156,
+                "median_queries": 8,
+                "max_queries": 8,
+                "results_min": 3,
+                "results_max": 3
+            },
+            "peak_php_bytes": 60882944,
+            "elapsed_seconds": 13.04,
+            "background_refresh_p50_ms": 59.111,
+            "background_refresh_p95_ms": 77.25
+        },
+        "100000": {
+            "stored_lists": 100000,
+            "reverse_edges": 6000000,
+            "rows": 100000,
+            "postings": 1600000,
+            "cold": {
+                "p50_ms": 7.002,
+                "p95_ms": 10.664,
+                "min_ms": 5.294,
+                "max_ms": 12.815,
+                "median_queries": 8,
+                "max_queries": 8,
+                "results_min": 3,
+                "results_max": 3
+            },
+            "warm": {
+                "p50_ms": 5.208,
+                "p95_ms": 6.795,
+                "min_ms": 4.896,
+                "max_ms": 7.037,
+                "median_queries": 8,
+                "max_queries": 8,
+                "results_min": 3,
+                "results_max": 3
+            },
+            "peak_php_bytes": 60882944,
+            "elapsed_seconds": 198.63,
+            "background_refresh_p50_ms": 921.01,
+            "background_refresh_p95_ms": 1699.795
+        }
+    },
+    "stored_graph_fixture": "Every indexed source has a synthetic same-domain list capped at60 (49 at1k); capacity fixture only, not production ranking throughput. The20 timed sources are recomputed by the actual scorer."
+}

@@ -14,7 +14,7 @@
                 el(wp.components.TextControl, { label: __('Heading (blank uses settings)', 'related-links-inside-content'), value: attributes.label, onChange: function (value) { props.setAttributes({ label: value }); } })
             ));
             return el('div', wp.blockEditor.useBlockProps(), controls,
-                el(wp.components.Notice, { status: 'info', isDismissible: false }, __('Choose manual links in the Related Links panel below. Save the post to refresh content matches. Preview is available for published posts.', 'related-links-inside-content')),
+                el(wp.components.Notice, { status: 'info', isDismissible: false }, __('Choose manual links or preview your unsaved draft in the Related Links panel below. This block preview displays saved public recommendations.', 'related-links-inside-content')),
                 el(wp.serverSideRender, { block: 'rlic/related-posts', attributes: attributes })
             );
         },

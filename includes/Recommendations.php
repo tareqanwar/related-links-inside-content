@@ -88,7 +88,8 @@ final class Recommendations
         $scores = array_intersect_key($scores, array_fill_keys($ids, true));
         $contexts = ['content' => hash('sha256', get_post_field('post_content', $id)), 'slots' => []];
         $settings = Plugin::effective($id);
-        if ($settings['automatic'] && 'inline' === $settings['placement']) {
+        $contexts['layout'] = [(int) $settings['gap'], min((int) $settings['count'], (int) $settings['inline_max'])];
+        if ($settings['automatic'] && 'inline' === $settings['placement'] && Plugin::canPlaceInSource($id)) {
             $post = get_post($id);
             $html = has_blocks($post->post_content) ? $post->post_content : wpautop($post->post_content);
             foreach (Paragraphs::select(Paragraphs::scan($html), $settings['gap'], min($settings['count'], $settings['inline_max'])) as $slot) {
@@ -141,7 +142,7 @@ final class Recommendations
     {
         $fallbackLanguage = Language::normalize(get_locale()) ?: 'en';
         $result = [];
-        $limit = max(1, min(144, $limit));
+        $limit = max(1, min(156, $limit));
         foreach (array_chunk($ids, 24) as $chunk) {
             $query = new \WP_Query(['post__in' => $chunk, 'post_type' => Index::types(), 'post_status' => 'publish',
                 'has_password' => false, 'posts_per_page' => count($chunk), 'no_found_rows' => true,
@@ -169,12 +170,12 @@ final class Recommendations
     }
 
     /** Ephemeral query only: unsaved content is never persisted or added to the public index. */
-    public function draft(int $id, string $title, string $body, string $language = '', array $dismissed = []): array
+    public function draft(int $id, string $title, string $body, string $language = '', ?array $dismissed = null): array
     {
-        $language = Language::normalize($language) ?: Index::language(get_post($id));
+        $language = Language::normalize($language) ?: Language::infer($title . ' ' . $body, Index::language(get_post($id)));
         $stats = $this->index->statistics();
         $ranked = $this->compute($this->index->textMatches($title, '', $body, $language, $id), $stats);
-        $scores = array_diff_key($ranked['scores'], array_fill_keys(array_merge($this->dismissed($id), $dismissed), true));
+        $scores = array_diff_key($ranked['scores'], array_fill_keys($dismissed ?? $this->dismissed($id), true));
         $ids = $this->ranker->order($scores, [], 'automatic', 60);
         $ids = $this->ranker->diversify($ids, $this->index->signatures($ids));
         $posts = $this->hydrate($ids, $id, 'automatic', [], $language, 12);
@@ -184,9 +185,10 @@ final class Recommendations
     /** No retrieval/scoring here: use only the worker's durable paragraph lists. */
     public function inline(int $id, string $html, array $settings): string
     {
+        if (!Index::eligible(get_post($id))) { return $html; }
         $row = $this->store->get($id);
         $contexts = $row['contexts'] ?? [];
-        if (($contexts['content'] ?? '') !== hash('sha256', get_post_field('post_content', $id))) {
+        if (($contexts['content'] ?? '') !== hash('sha256', get_post_field('post_content', $id)) || ($contexts['layout'] ?? []) !== [(int) $settings['gap'], min((int) $settings['count'], (int) $settings['inline_max'])]) {
             $this->queue->enqueue($id, 'refresh', [], false);
             return $html . $this->render($id, $settings['mode'], $settings['count']);
         }
@@ -201,7 +203,7 @@ final class Recommendations
             $all = array_merge($all, $lists[$slot['key']]);
         }
         $language = Index::language(get_post($id), $row['source_language'] ?: (Language::normalize(get_locale()) ?: 'en'));
-        $posts = $this->hydrate(array_values(array_unique($all)), $id, $settings['mode'], $manual, $language, 12 * 12);
+        $posts = $this->hydrate(array_values(array_unique($all)), $id, $settings['mode'], $manual, $language, 156);
         $posts = array_column($posts, null, 'ID');
         $used = []; $insertions = []; $origin = home_url('/'); $links = Paragraphs::links($html, $origin);
         foreach ($slots as $slot) {

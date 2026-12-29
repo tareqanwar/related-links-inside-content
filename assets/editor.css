@@ -4,3 +4,6 @@
 .rlic-editor button { margin-inline-end: .4rem; margin-block-end: .3rem; white-space: normal; text-align: start; }
 .rlic-editor #rlic-results { max-height: 22rem; overflow: auto; }
 .rlic-editor input[type=search] { max-width: 40rem; }
+.rlic-editor .rlic-reason { margin-block: .3rem .6rem; color: #50575e; font-size: .85rem; }
+.rlic-editor #rlic-results > li { padding-block: .6rem; border-block-end: 1px solid #dcdcde; }
+.rlic-editor select, .rlic-editor input[type=text] { max-width: 100%; }

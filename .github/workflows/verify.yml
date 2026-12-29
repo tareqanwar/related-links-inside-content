@@ -55,6 +55,11 @@ jobs:
           wp rlic retry --path=/tmp/rlic-wp
           wp rlic status --path=/tmp/rlic-wp > /tmp/rlic-status.json
           python3 -c 'import json; r=json.load(open("/tmp/rlic-status.json")); assert r["jobs"]["failed"]==0 and r["jobs"]["running"]==0 and r["jobs"]["pending"]==0 and not r["scanning"],r'
+      - name: Editorial labels CLI round-trip
+        env:
+          RLIC_WP_PATH: /tmp/rlic-wp
+          RLIC_TEST_DISPOSABLE: '1'
+        run: bash scripts/cli-acceptance.sh
       - name: Browser acceptance on modern WordPress
         if: matrix.php == '8.5' && matrix.wordpress == '7.2'
         env:
@@ -71,6 +76,9 @@ jobs:
           RLIC_SERVER_PID=$!
           trap 'kill "$RLIC_SERVER_PID"' EXIT
           for attempt in $(seq 1 30); do if curl -fsS http://127.0.0.1:18892/wp-login.php > /dev/null; then break; fi; sleep 1; done
+          wp plugin install classic-editor --version=1.7.0 --activate --path=/tmp/rlic-wp
+          wp option update classic-editor-replace block --path=/tmp/rlic-wp
+          wp option update classic-editor-allow-users allow --path=/tmp/rlic-wp
           bash scripts/browser.sh
       - name: Package and validate installation archive
         run: RLIC_ZIP=$(python3 scripts/package.py) && unzip -t "$RLIC_ZIP"
@@ -91,3 +99,4 @@ jobs:
             dist/*.zip
             output/playwright/
             output/plugin-check.json
+            output/cli/

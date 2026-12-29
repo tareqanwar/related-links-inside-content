@@ -4,3 +4,5 @@
 .rlic-related__list li + li { margin-block-start: .6rem; }
 .rlic-related a, .rlic_tareqanwar_link a { text-decoration: underline; text-underline-offset: .15em; overflow-wrap: anywhere; }
 .rlic-related a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+.rlic-inline { border-inline-start: .2rem solid currentColor; padding-inline-start: 1rem; margin-block: 1.5rem; }
+.rlic-inline a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }

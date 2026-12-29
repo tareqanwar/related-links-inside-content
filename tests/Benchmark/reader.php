@@ -37,7 +37,7 @@ $documentsTable = $wpdb->prefix . 'rlic_documents';
 $termsTable = $wpdb->prefix . 'rlic_terms';
 $initial = $wpdb->get_col("SELECT ID FROM {$wpdb->posts} WHERE ID < 1000");
 foreach ($initial as $id) { wp_delete_post((int) $id, true); }
-$result = ['version' => RLIC_VERSION, 'php' => PHP_VERSION, 'wordpress' => get_bloginfo('version'), 'database' => $wpdb->db_version(), 'fixture' => 'deterministic-v1: 20 domains × 5 subtopics, 150 body tokens, title/excerpt weights, unique case IDs; no taxonomy terms', 'workload' => '20 distinct sources; plugin get(automatic,3), cold PHP object/result cache then warm result; excludes HTTP/bootstrap/page cache; database buffer not flushed', 'sizes' => []];
+$result = ['database_container_limit_mib' => (int) getenv('RLIC_BENCHMARK_DB_MEMORY_MIB') ?: null, 'innodb_buffer_mib' => 64, 'version' => RLIC_VERSION, 'php' => PHP_VERSION, 'wordpress' => get_bloginfo('version'), 'database' => $wpdb->db_version(), 'fixture' => 'deterministic-v1: 20 domains × 5 subtopics, 150 body tokens, title/excerpt weights, unique case IDs; no taxonomy terms', 'workload' => '20 distinct sources; plugin get(automatic,3), cold PHP object/result cache then warm result; excludes HTTP/bootstrap/page cache; database buffer not flushed', 'sizes' => []];
 $seeded = (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->posts} WHERE ID >= 1000");
 if ($seeded) { throw new RuntimeException('Use an empty dedicated benchmark corpus for all three size tiers.'); }
 $seedStart = microtime(true);
@@ -77,6 +77,26 @@ foreach ([1000, 10000, 100000] as $size) {
         $wpdb->query("UPDATE {$wpdb->prefix}rlic_corpus SET documents=$size,total_length=(SELECT SUM(length) FROM $documentsTable),revision=revision+1 WHERE id=1");
     }
     if ($fieldEngine) { $wpdb->query("UPDATE {$wpdb->prefix}rlic_corpus SET field_documents=$size,total_title=(SELECT SUM(title_length) FROM $documentsTable),total_excerpt=(SELECT SUM(excerpt_length) FROM $documentsTable),total_body=(SELECT SUM(body_length) FROM $documentsTable) WHERE id=1"); }
+    // Capacity fixture only: populate every result row and its reverse graph, then replace measured sources with real rankings.
+    if ($newEngine && '1' === getenv('RLIC_BENCHMARK_FULL_GRAPH')) {
+        $wpdb->query("TRUNCATE TABLE {$wpdb->prefix}rlic_results");
+        $wpdb->query("TRUNCATE TABLE {$wpdb->prefix}rlic_edges");
+        for ($offset = 0; $offset < $size; $offset += 100) {
+            $rows = $args = $edges = $edgeArgs = [];
+            $documents = $wpdb->get_results($wpdb->prepare("SELECT post_id,content_hash FROM $documentsTable ORDER BY post_id LIMIT %d,100", $offset), ARRAY_A);
+            foreach ($documents as $document) {
+                $source = (int) $document['post_id']; $domain = ($source - 1000) % 20; $scores = [];
+                for ($target = 1000 + $domain; $target < 1000 + $size && count($scores) < 60; $target += 20) {
+                    if ($source === $target) { continue; }
+                    $scores[$target] = 1.0; $edges[] = '(%d,%d)'; array_push($edgeArgs, $source, $target);
+                }
+                $rows[] = '(%d,%s,%d,%s,\'{}\',\'en\',\'{}\')';
+                array_push($args, $source, $document['content_hash'], time(), wp_json_encode($scores));
+            }
+            if (false === $wpdb->query($wpdb->prepare("INSERT INTO {$wpdb->prefix}rlic_results (post_id,source_hash,updated_at,scores,details,source_language,contexts) VALUES " . implode(',', $rows), $args)) || false === $wpdb->query($wpdb->prepare("INSERT INTO {$wpdb->prefix}rlic_edges (source_id,target_id) VALUES " . implode(',', $edges), $edgeArgs))) { throw new RuntimeException('Full graph fixture failed'); }
+        }
+        $result['stored_graph_fixture'] = 'Every indexed source has a synthetic same-domain list capped at60 (49 at1k); capacity fixture only, not production ranking throughput. The20 timed sources are recomputed by the actual scorer.';
+    }
     $index = $newEngine ? new RLIC\Index($wpdb, $tokenizer, $queue, $store) : new RLIC\Index($wpdb, $tokenizer);
     $recommendations = $newEngine ? new RLIC\Recommendations($index, new RLIC\Ranker(), $store, $queue) : new RLIC\Recommendations($index, new RLIC\Ranker());
     $background = [];
@@ -102,7 +122,8 @@ foreach ([1000, 10000, 100000] as $size) {
         sort($times); sort($queries);
         return ['p50_ms' => round($times[9], 3), 'p95_ms' => round($times[18], 3), 'min_ms' => round($times[0], 3), 'max_ms' => round($times[19], 3), 'median_queries' => $queries[9], 'max_queries' => $queries[19], 'results_min' => min($counts), 'results_max' => max($counts)];
     };
-    $result['sizes'][$size] = ['rows' => (int) $wpdb->get_var("SELECT COUNT(*) FROM $documentsTable"), 'postings' => (int) $wpdb->get_var("SELECT COUNT(*) FROM $termsTable"), 'cold' => $measure(false), 'warm' => $measure(true), 'peak_php_bytes' => memory_get_peak_usage(true), 'elapsed_seconds' => round(microtime(true) - $seedStart, 2), 'background_refresh_p50_ms' => $background ? round($background[9], 3) : null, 'background_refresh_p95_ms' => $background ? round($background[18], 3) : null];
+    $result['sizes'][$size] = ['stored_lists' => $newEngine ? (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}rlic_results") : null, 'reverse_edges' => $newEngine ? (int) $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}rlic_edges") : null, 'rows' => (int) $wpdb->get_var("SELECT COUNT(*) FROM $documentsTable"), 'postings' => (int) $wpdb->get_var("SELECT COUNT(*) FROM $termsTable"), 'cold' => $measure(false), 'warm' => $measure(true), 'peak_php_bytes' => memory_get_peak_usage(true), 'elapsed_seconds' => round(microtime(true) - $seedStart, 2), 'background_refresh_p50_ms' => $background ? round($background[9], 3) : null, 'background_refresh_p95_ms' => $background ? round($background[18], 3) : null];
+    file_put_contents($destination . '.partial', json_encode(['state' => 'in progress', 'result' => $result], JSON_PRETTY_PRINT) . PHP_EOL);
     fwrite(STDERR, 'Measured ' . $size . ' posts: ' . json_encode($result['sizes'][$size]) . PHP_EOL);
 }
 file_put_contents($destination, json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . PHP_EOL);

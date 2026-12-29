@@ -45,9 +45,13 @@ final class Commands
         $queries = [];
         foreach ($posts as $post) {
             if (!Index::eligible($post)) { continue; }
+            $feedback = array_slice((array) get_post_meta($post->ID, '_rlic_feedback', true), 0, 200, true);
+            $ids = array_values(array_filter(array_map('absint', array_keys($feedback))));
+            $targets = $ids ? get_posts(['post__in' => $ids, 'post_type' => Index::types(), 'post_status' => 'publish', 'has_password' => false, 'posts_per_page' => count($ids), 'update_post_term_cache' => false]) : [];
+            $eligible = array_fill_keys(wp_list_pluck(array_filter($targets, ['RLIC\\Index', 'eligible']), 'ID'), true);
             $grades = [];
-            foreach ((array) get_post_meta($post->ID, '_rlic_feedback', true) as $target => $grade) {
-                if (Index::eligible(get_post((int) $target)) && is_int($grade) && $grade >= 0 && $grade <= 3) { $grades[(int) $target] = $grade; }
+            foreach ($feedback as $target => $grade) {
+                if (isset($eligible[(int) $target]) && is_int($grade) && $grade >= 0 && $grade <= 3) { $grades[(int) $target] = $grade; }
             }
             if ($grades) { $queries[] = ['source' => $post->ID, 'grades' => (object) $grades]; }
         }

@@ -15,7 +15,7 @@ foreach ($fixtures as $key => $row) {
     $existing = get_page_by_path($slug, OBJECT, 'post');
     $result[$key] = wp_insert_post(['ID' => $existing ? $existing->ID : 0, 'post_name' => $slug, 'post_title' => $row[0], 'post_content' => $row[1], 'post_status' => 'publish']);
 }
-foreach (['_rlic_manual', '_rlic_exclude', '_rlic_disable_auto', 'rlic_tareqanwar_post_link_one', 'rlic_tareqanwar_post_link_two', 'rlic_tareqanwar_post_link_three'] as $key) {
+foreach (['_rlic_dismissed', '_rlic_feedback', '_rlic_mode', '_rlic_count', '_rlic_language', 'classic-editor-remember', '_rlic_manual', '_rlic_exclude', '_rlic_disable_auto', 'rlic_tareqanwar_post_link_one', 'rlic_tareqanwar_post_link_two', 'rlic_tareqanwar_post_link_three'] as $key) {
     delete_post_meta($result['source'], $key);
 }
 echo wp_json_encode($result);

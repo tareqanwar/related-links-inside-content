@@ -40,6 +40,7 @@ final class Plugin
         });
         foreach (['added_post_meta', 'updated_post_meta', 'deleted_post_meta'] as $hook) {
             add_action($hook, function ($meta_id, $post_id, $key) {
+                if (in_array($key, ['_rlic_count', '_rlic_disable_auto'], true) && Index::eligible(get_post($post_id))) { $this->queue->enqueue((int) $post_id, 'refresh'); }
                 if (in_array($key, ['_rlic_exclude', '_rlic_language'], true)) {
                     $this->index->request((int) $post_id);
                 }
@@ -138,14 +139,21 @@ final class Plugin
         }
     }
 
+    public static function canPlaceInSource(int $id): bool
+    {
+        $post = get_post($id);
+        return Index::eligible($post) && !get_post_meta($id, '_rlic_disable_auto', true)
+            && !has_block('rlic/related-posts', $post) && !has_shortcode($post->post_content, 'rlic_related_posts')
+            && !has_shortcode($post->post_content, 'rlic') && !preg_match('/\[rlic_related_post_(one|two|three)\b/', $post->post_content);
+    }
+
     public function append(string $content): string
     {
         $id = (int) get_the_ID();
         $settings = self::effective($id);
         if (
             !$settings['automatic'] || is_admin() || is_feed() || !is_singular(Index::types()) || !in_the_loop() || !is_main_query()
-            || get_post_meta($id, '_rlic_disable_auto', true) || has_block('rlic/related-posts', get_post($id))
-            || has_shortcode(get_post_field('post_content', $id), 'rlic_related_posts') || has_shortcode(get_post_field('post_content', $id), 'rlic') || preg_match('/\[rlic_related_post_(one|two|three)\b/', get_post_field('post_content', $id))
+            || !self::canPlaceInSource($id)
         ) {
             return $content;
         }
@@ -240,27 +248,33 @@ final class Plugin
         ) {
             return;
         }
-        $ids = array_values(array_unique(array_filter(array_map('absint', explode(',', sanitize_text_field(wp_unslash($_POST['rlic_manual'])))), static function ($target) use ($id) {
-            return $target > 0 && $target !== $id && Index::eligible(get_post($target));
-        })));
+        $manualInput = sanitize_text_field(wp_unslash($_POST['rlic_manual']));
+        if (strlen($manualInput) > 4096) { return; }
+        $ids = array_slice(array_values(array_unique(array_filter(array_map('absint', explode(',', $manualInput, 61)), static function ($target) use ($id) { return $target > 0 && $target !== $id; }))), 0, 60);
+        if ($ids) {
+            $targets = new \WP_Query(['post__in' => $ids, 'post_type' => Index::types(), 'post_status' => 'publish', 'has_password' => false, 'posts_per_page' => count($ids), 'no_found_rows' => true, 'update_post_term_cache' => false]);
+            $eligible = array_fill_keys(wp_list_pluck(array_filter($targets->posts, ['RLIC\\Index', 'eligible']), 'ID'), true);
+            $ids = array_values(array_filter($ids, static function ($target) use ($eligible) { return isset($eligible[$target]); }));
+        }
         $ids = array_slice($ids, 0, 12);
         update_post_meta($id, '_rlic_manual', $ids);
         foreach (['one', 'two', 'three'] as $i => $slot) {
             update_post_meta($id, 'rlic_tareqanwar_post_link_' . $slot, $ids[$i] ?? 0);
         }
         if (isset($_POST['rlic_dismissed']) && is_string($_POST['rlic_dismissed'])) {
-            $dismissed = array_slice(array_values(array_unique(array_filter(array_map('absint', explode(',', wp_unslash($_POST['rlic_dismissed'])))))), 0, 200);
+            $dismissed = array_slice(array_values(array_unique(array_filter(array_map('absint', explode(',', sanitize_text_field(wp_unslash($_POST['rlic_dismissed']))))))), 0, 200);
             update_post_meta($id, '_rlic_dismissed', array_values(array_diff($dismissed, [$id])));
         }
-        if (isset($_POST['rlic_feedback']) && is_string($_POST['rlic_feedback']) && strlen($_POST['rlic_feedback']) <= 8192) {
-            $feedback = json_decode(wp_unslash($_POST['rlic_feedback']), true); $clean = [];
+        if (isset($_POST['rlic_feedback']) && is_string($_POST['rlic_feedback'])) {
+            $feedbackJson = sanitize_text_field(wp_unslash($_POST['rlic_feedback']));
+            $feedback = strlen($feedbackJson) <= 8192 ? json_decode($feedbackJson, true) : []; $clean = [];
             foreach (array_slice(is_array($feedback) ? $feedback : [], 0, 200, true) as $target => $grade) { if (absint($target) && is_int($grade) && $grade >= 0 && $grade <= 3) { $clean[absint($target)] = $grade; } }
             update_post_meta($id, '_rlic_feedback', $clean);
         }
-        if (isset($_POST['rlic_mode']) && is_string($_POST['rlic_mode'])) { update_post_meta($id, '_rlic_mode', in_array($_POST['rlic_mode'], ['manual','automatic','hybrid'], true) ? $_POST['rlic_mode'] : ''); }
+        if (isset($_POST['rlic_mode']) && is_string($_POST['rlic_mode'])) { $mode = sanitize_text_field(wp_unslash($_POST['rlic_mode'])); update_post_meta($id, '_rlic_mode', in_array($mode, ['manual','automatic','hybrid'], true) ? $mode : ''); }
         if (isset($_POST['rlic_count']) && is_scalar($_POST['rlic_count'])) { update_post_meta($id, '_rlic_count', max(0, min(12, (int) $_POST['rlic_count']))); }
-        if (isset($_POST['rlic_language']) && is_string($_POST['rlic_language'])) { update_post_meta($id, '_rlic_language', Language::normalize(wp_unslash($_POST['rlic_language']))); }
-        if (Index::eligible(get_post($id))) { $this->queue->enqueue($id, 'refresh', [], false); }
+        if (isset($_POST['rlic_language']) && is_string($_POST['rlic_language'])) { update_post_meta($id, '_rlic_language', Language::normalize(sanitize_text_field(wp_unslash($_POST['rlic_language'])))); }
+        if (Index::eligible(get_post($id))) { $this->queue->enqueue($id, 'refresh'); }
         foreach (['_rlic_exclude', '_rlic_disable_auto'] as $key) {
             update_post_meta($id, $key, isset($_POST[$key]) && '1' === $_POST[$key] ? '1' : '0');
         }

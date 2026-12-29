@@ -4,11 +4,11 @@ Tags: related posts, inline related posts, internal linking, seo, gutenberg
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.2.0
+Stable tag: 2.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Add related posts and inline internal links with automatic content matching or manual choices. Supports Gutenberg, Classic Editor and shortcode widgets.
+Related posts and inline internal links with automatic or manual choices. Gutenberg, Classic Editor and shortcode widget support.
 
 == Description ==
 
@@ -18,9 +18,9 @@ Help readers discover relevant posts and pages through contextual internal linki
 * **Automatic**: rank local content using field-normalized BM25F text relevance and shared categories/tags.
 * **Hybrid**: show your manual selections first, then fill remaining places with automatic matches.
 * **Block editor**: insert the Related Links block and choose its mode, heading, and link count.
-* **Shortcodes**: place recommendations exactly where you want them.
-* **Automatic placement**: optionally append links to posts/pages. Off by default, including after upgrades.
-* **Editorial controls**: exclude a post from recommendations or disable automatic placement for that post.
+* **Shortcodes**: use `[rlic]` or `[rlic_related_posts]` in Classic Editor and shortcode-capable builder widgets. Classic Editor has an Insert Related Links button in Visual and Text modes.
+* **Automatic placement**: optionally append a list or place context-matched links between paragraphs with spacing and count controls. Off by default.
+* **Editorial controls**: preview unsaved drafts, inspect matching terms, dismiss suggestions, record useful/not-useful feedback, override mode/count/language per post, exclude a destination or disable placement.
 * **Private by design**: no external requests, tracking, API keys, or remote AI service.
 * **Safe destinations**: drafts, private posts, password-protected posts, trashed posts, and excluded posts never appear as recommendations, even from cached results.
 
@@ -40,7 +40,7 @@ Indexing and recommendation refreshes run in recoverable, deduplicated WordPress
 == Frequently asked questions ==
 
 = How do I place related links inside content? =
-Insert the Related Links block, or use `[rlic_related_posts mode="hybrid" count="3"]`. Modes are `manual`, `automatic`, and `hybrid`. The optional `label` attribute overrides the heading. The shortcode defaults to your settings; each block has its own mode/count controls.
+Insert the Related Links block, or use `[rlic_related_posts mode="hybrid" count="3"]`. Modes are `manual`, `automatic`, and `hybrid`. The optional `label` attribute overrides the heading. The shortcode defaults to your site/post settings; each block has its own mode/count controls. `[rlic]` is a shorter alias. Use `post_id="123"` to select a public source explicitly in a builder template. All original formats remain supported.
 
 = What happens to my existing links? =
 All three original shortcodes remain supported: `[rlic_related_post_one]`, `[rlic_related_post_two]`, and `[rlic_related_post_three]`. Existing saved IDs and the old heading option are read without a destructive migration. When you save manual choices in 2.0, the first three are also written to the original meta keys for rollback compatibility. Clearing all choices really clears the links.
@@ -49,7 +49,10 @@ All three original shortcodes remain supported: `[rlic_related_post_one]`, `[rli
 No. Automatic placement is off by default. Enable it in Settings > Related Links. A directly inserted Related Links block or supported shortcode prevents duplicate automatic placement. Posts can individually disable automatic placement.
 
 = Where do I choose manual links? =
-Use the Related Links panel in the editor. Search for a published post/page, add results, and use Move up, Move down, or Remove. Save or update the post to persist your choices. Automatic suggestions reflect the last saved published content. Drafts do not have a public recommendation preview.
+Use the Related Links panel in the editor. Search for a published post/page, add results, and use Move up, Move down, or Remove. Save or update the post to persist your choices. Refresh automatic suggestions to preview your current unsaved title/body against public destinations. Draft text is queried only for your authorized editor session and is never saved to the public index. Optional live refresh debounces requests; preview content is limited to 64 KiB. Save/update to persist dismissals, ratings and per-post controls.
+
+= Does it work outside Gutenberg? =
+Yes. Classic Editor has a Visual/Text Insert Related Links button. Use `[rlic mode="hybrid" count="3"]` in Elementor Shortcode widgets, Divi Code modules, Beaver Builder HTML modules, Bricks Shortcode elements, or WPBakery Text Blocks/Shortcode Mapper. Configure manual selections and draft controls in the standard WordPress post editor. Proprietary builder editing sessions do not get a separate native suggestion panel. Builders storing article text outside post_content may require manual curation or an integration to index that text. Nested builder layouts are intentionally skipped by automatic inline placement; explicit shortcodes give precise control. Disable automatic placement on posts using builder-owned templates if the template would otherwise add another list. Automated browser acceptance covers Gutenberg and Classic Editor; proprietary builder UIs have not been individually browser-certified.
 
 = Does this send data to AI providers? =
 No. All indexing and scoring happen on your WordPress server. No API key or third-party account is required.
@@ -64,6 +67,15 @@ Use `rlic_post_types` to select public post types and `rlic_stopwords` to add la
 Deactivation stops the background index jobs. The plugin retains its local index, settings, and editorial choices so reinstalling or rolling back does not destroy your work. Removal instructions for administrators are in the repository README.
 
 == Changelog ==
+
+= 2.3.0 =
+* Authorized unsaved-draft previews, matching explanations, dismiss/reset and local editorial feedback.
+* Post-specific mode, count and language controls with persistent editor save/reload.
+* Background paragraph-context recommendations, spacing/max controls and existing-link deduplication.
+* Classic Editor Visual/Text insert button and `[rlic]` alias with optional `post_id` for builder templates.
+* WordPress/Gutenberg, Classic, Elementor, Divi, Beaver Builder, Bricks and WPBakery shortcode placement documentation.
+* Five relevant directory tags, clearer internal-linking description and overdue-worker diagnostics.
+
 
 = 2.2.0 =
 * Field-normalized BM25F, informative title/rare-term retrieval, language isolation and duplicate suppression.

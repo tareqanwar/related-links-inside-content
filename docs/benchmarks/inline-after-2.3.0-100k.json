@@ -1,0 +1,17 @@
+{
+    "version": "2.3.0",
+    "corpus_posts": 100000,
+    "paragraphs": 24,
+    "topics": 12,
+    "slots": 12,
+    "prepared_contexts": 12,
+    "background_refresh_ms": 21405.383,
+    "reader_p50_ms": 23.982,
+    "reader_p95_ms": 27.023,
+    "median_queries": 29,
+    "max_queries": 29,
+    "links_min": 12,
+    "links_max": 12,
+    "peak_php_bytes": 58785792,
+    "scope": "Plugin inline call with actual durable context lists, cold PHP object cache each call; 512MiB container,64MiB buffer. Excludes bootstrap\/HTTP\/theme; DB buffer not flushed. Source restored afterward."
+}

@@ -75,8 +75,9 @@ final class Queue
             $in = implode(',', array_fill(0, count($terms), '%s'));
             if (
                 false === $this->db->query($this->db->prepare("INSERT INTO $jobs (post_id,kind,revision,status,attempts,not_before,locked_until,owner,error,payload)
-                SELECT t.post_id,'refresh',1,'pending',0,%d,0,'','','{}' FROM {$this->db->prefix}rlic_results r JOIN {$this->db->prefix}rlic_terms t ON t.post_id=r.post_id
-                WHERE t.term IN ($in) AND t.post_id<>%d GROUP BY t.post_id HAVING COUNT(*) >= %d", array_merge([$now], $terms, [$id, 1])) . $tail)
+                SELECT t.post_id,'refresh',1,'pending',0,%d,0,'','','{}'
+                FROM (SELECT DISTINCT post_id FROM {$this->db->prefix}rlic_terms WHERE term IN ($in) AND post_id<>%d) t
+                JOIN {$this->db->prefix}rlic_results r ON r.post_id=t.post_id", array_merge([$now], $terms, [$id])) . $tail)
             ) {
                 throw new \RuntimeException('Unable to queue related sources.');
             }

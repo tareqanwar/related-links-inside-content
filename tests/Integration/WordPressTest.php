@@ -553,15 +553,20 @@ final class WordPressTest extends TestCase
         $this->assertSame(1, Plugin::effective($this->source)['count']);
         $this->assertSame('en', get_post_meta($this->source, '_rlic_language', true));
         $this->assertSame([], $this->recommendations->get($this->source, 'automatic'));
+        $preview = $this->recommendations->draft($this->source, 'Solar battery storage', 'Solar panels battery storage electricity sunlight installation.', 'en', []);
+        $this->assertContains($this->related, wp_list_pluck($preview['posts'], 'ID'), 'Resetting the unsaved dismissal list must restore preview results before saving.');
         $this->assertSame([$this->related], wp_list_pluck($this->recommendations->get($this->source, 'hybrid'), 'ID'));
         $this->assertStringContainsString('Solar battery', do_shortcode('[rlic post_id="' . $this->source . '"]'));
         $this->assertSame('', do_shortcode('[rlic post_id="99999999"]'));
         $this->assertTrue(shortcode_exists('rlic_related_posts'));
+        $_POST['rlic_manual'] = str_repeat('1,', 3000);
+        $this->plugin->save($this->source);
+        $this->assertSame([$this->related], $this->recommendations->manual($this->source), 'Oversized editorial submissions must preserve the saved choices.');
     }
 
     public function testParagraphContextPlacementSpacingDedupAndPrivacy(): void
     {
-        $cake = $this->post('Chocolate cake oven baking guide', 'Chocolate cake baking uses butter flour sugar and an oven. Bake the dessert with chocolate.');
+        $cake = $this->other;
         $p1 = '<p>Solar panels convert sunlight into electricity and power a home during the day.</p>';
         $p2 = '<p>Solar battery storage installation helps solar panels provide electricity overnight.</p>';
         $p3 = '<p>Chocolate cake dessert needs flour sugar butter and gentle oven baking.</p>';
@@ -579,13 +584,30 @@ final class WordPressTest extends TestCase
         $this->assertSame($before, $this->index->statistics()['revision']);
         $this->assertSame(1, substr_count($this->plugin->append('<a href="' . get_permalink($this->related) . '">Already linked</a>' . $html), 'rlic-inline'));
         wp_update_post(['ID' => $cake, 'post_status' => 'private']);
-        $this->assertStringNotContainsString('Chocolate cake oven baking guide', $this->plugin->append($html));
+        $this->assertStringNotContainsString('href="' . esc_url(get_permalink($cake)) . '"', $this->plugin->append($html));
         update_post_meta($this->source, '_rlic_manual', [$this->related]);
         update_post_meta($this->source, '_rlic_mode', 'manual');
         $this->assertSame(1, substr_count($this->plugin->append($html), 'rlic-inline'));
         wp_update_post(['ID' => $this->source, 'post_content' => $p1 . $p2]);
         $this->goToPost();
         $this->assertStringContainsString('rlic-related', $this->plugin->append($p1 . $p2));
+    }
+
+    public function testOverdueWorkHealthWithoutFalseAlarmForScheduledWork(): void
+    {
+        $this->queue->enqueue($this->source, 'refresh');
+        wp_clear_scheduled_hook('rlic_index_batch');
+        $heartbeat = get_option('rlic_worker_heartbeat');
+        update_option('rlic_worker_heartbeat', time() - 600, false);
+        $this->assertTrue($this->queue->status()['stalled']);
+        wp_schedule_single_event(time() + 10, 'rlic_index_batch');
+        $this->assertFalse($this->queue->status()['stalled']);
+        wp_clear_scheduled_hook('rlic_index_batch');
+        update_option('rlic_worker_heartbeat', time(), false);
+        $this->assertFalse($this->queue->status()['stalled']);
+        $this->assertGreaterThan(0, $this->plugin->health()['last_run']);
+        update_option('rlic_worker_heartbeat', $heartbeat, false);
+        $this->queue->schedule();
     }
 
     private function drain(): void
