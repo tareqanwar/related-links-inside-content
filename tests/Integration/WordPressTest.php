@@ -164,7 +164,7 @@ final class WordPressTest extends TestCase
     {
         update_option('rlic-tareqanwar-releted-story-text', 'Old heading');
         $this->assertSame('Old heading', Plugin::settings()['label']);
-        $this->assertSame(['label' => 'Title', 'count' => 12, 'mode' => 'hybrid', 'automatic' => 1], $this->plugin->sanitizeSettings(['label' => '<b>Title</b>', 'count' => 100, 'mode' => 'bad', 'automatic' => '1']));
+        $this->assertSame(['label' => 'Title', 'count' => 12, 'mode' => 'hybrid', 'automatic' => 1, 'placement' => 'end', 'gap' => 3, 'inline_max' => 3], $this->plugin->sanitizeSettings(['label' => '<b>Title</b>', 'count' => 100, 'mode' => 'bad', 'automatic' => '1']));
         $this->assertSame('Related Story', $this->plugin->sanitizeSettings(null)['label']);
         $this->assertSame('manual', $this->plugin->sanitizeSettings(['mode' => 'manual'])['mode']);
         global $post;
@@ -216,7 +216,7 @@ final class WordPressTest extends TestCase
         update_post_meta($this->source, '_rlic_disable_auto', '1');
         $this->assertSame('Content', $this->plugin->append('Content'));
         update_post_meta($this->source, '_rlic_disable_auto', '0');
-        foreach (['[rlic_related_posts]', '[rlic_related_post_one]', '<!-- wp:rlic/related-posts /-->'] as $explicit) {
+        foreach (['[rlic]', '[rlic_related_posts]', '[rlic_related_post_one]', '<!-- wp:rlic/related-posts /-->'] as $explicit) {
             wp_update_post(['ID' => $this->source, 'post_content' => $explicit]);
             $this->goToPost();
             $this->assertSame('Content', $this->plugin->append('Content'));
@@ -504,6 +504,88 @@ final class WordPressTest extends TestCase
         $this->assertTrue($changed);
         $this->assertSame('private', get_post_status($id));
         $this->assertSame([], $this->recommendations->get($id));
+    }
+
+    public function testUnsavedPreviewPermissionsBoundsAndNoPersistence(): void
+    {
+        do_action('rest_api_init');
+        $draft = $this->post('Unrelated unpublished working draft', '', ['post_status' => 'draft']);
+        $request = new WP_REST_Request('POST', '/rlic/v1/preview/' . $draft);
+        $request->set_param('title', 'Solar battery storage');
+        $request->set_param('content', 'Solar panels convert sunlight into electricity and battery storage powers a home.');
+        $request->set_param('language', 'en');
+        $request->set_param('dismissed', []);
+        wp_set_current_user(0);
+        $this->assertSame(401, rest_do_request($request)->get_status());
+        $subscriber = wp_create_user('rlic_subscriber_' . $draft, wp_generate_password());
+        wp_set_current_user($subscriber);
+        $this->assertSame(403, rest_do_request($request)->get_status());
+        wp_set_current_user(1);
+        require_once ABSPATH . 'wp-admin/includes/user.php'; wp_delete_user($subscriber);
+        $response = rest_do_request($request);
+        $this->assertSame(200, $response->get_status());
+        $this->assertContains($this->related, array_column($response->get_data(), 'id'));
+        $this->assertNotEmpty($response->get_data()[0]['reason']['terms']);
+        $this->assertNull($this->index->document($draft));
+        $this->assertNull($this->store->get($draft));
+        $this->assertSame('', get_post_field('post_content', $draft));
+        $request->set_param('dismissed', [$this->source, $this->related]);
+        $this->assertSame([], rest_do_request($request)->get_data());
+        $request->set_param('content', str_repeat('x', 65537));
+        $this->assertSame(400, rest_do_request($request)->get_status());
+        $request->set_param('content', 'Solar panels battery storage sunlight electricity.');
+        $request->set_body(str_repeat(' ', 262145));
+        $this->assertSame(413, $this->plugin->preview($request)->get_error_data()['status']);
+        $request->set_body(''); $request->set_param('dismissed', []);
+        wp_update_post(['ID' => $this->related, 'post_status' => 'private']);
+        $this->assertNotContains($this->related, array_column(rest_do_request($request)->get_data(), 'id'));
+    }
+
+    public function testEditorialOverridesDismissalsAliasesAndFeedback(): void
+    {
+        $_POST = ['rlic_nonce' => wp_create_nonce('rlic_save'), 'rlic_manual' => (string) $this->related,
+            'rlic_dismissed' => "$this->related,$this->related,$this->source", 'rlic_feedback' => wp_slash(wp_json_encode([$this->related => 3, $this->other => 0, 555 => 9])),
+            'rlic_mode' => 'manual', 'rlic_count' => '1', 'rlic_language' => 'en_US'];
+        $this->plugin->save($this->source);
+        $this->assertSame([$this->related], $this->recommendations->dismissed($this->source));
+        $this->assertSame([$this->related => 3, $this->other => 0], get_post_meta($this->source, '_rlic_feedback', true));
+        $this->assertSame('manual', Plugin::effective($this->source)['mode']);
+        $this->assertSame(1, Plugin::effective($this->source)['count']);
+        $this->assertSame('en', get_post_meta($this->source, '_rlic_language', true));
+        $this->assertSame([], $this->recommendations->get($this->source, 'automatic'));
+        $this->assertSame([$this->related], wp_list_pluck($this->recommendations->get($this->source, 'hybrid'), 'ID'));
+        $this->assertStringContainsString('Solar battery', do_shortcode('[rlic post_id="' . $this->source . '"]'));
+        $this->assertSame('', do_shortcode('[rlic post_id="99999999"]'));
+        $this->assertTrue(shortcode_exists('rlic_related_posts'));
+    }
+
+    public function testParagraphContextPlacementSpacingDedupAndPrivacy(): void
+    {
+        $cake = $this->post('Chocolate cake oven baking guide', 'Chocolate cake baking uses butter flour sugar and an oven. Bake the dessert with chocolate.');
+        $p1 = '<p>Solar panels convert sunlight into electricity and power a home during the day.</p>';
+        $p2 = '<p>Solar battery storage installation helps solar panels provide electricity overnight.</p>';
+        $p3 = '<p>Chocolate cake dessert needs flour sugar butter and gentle oven baking.</p>';
+        $p4 = '<p>Chocolate cake baking in an oven develops a rich dessert with butter flour sugar.</p>';
+        $html = $p1 . $p2 . '<ul><li><p>This nested paragraph must keep its original markup.</p></li></ul>' . $p3 . $p4;
+        wp_update_post(['ID' => $this->source, 'post_content' => $html]);
+        update_option('rlic_settings', ['automatic' => 1, 'mode' => 'automatic', 'count' => 2, 'placement' => 'inline', 'gap' => 2, 'inline_max' => 2, 'label' => 'Continue']);
+        $this->drain(); $this->goToPost();
+        $before = $this->index->statistics()['revision'];
+        $rendered = $this->plugin->append($html);
+        $this->assertSame(2, substr_count($rendered, 'rlic-inline'));
+        $this->assertStringContainsString($p2 . '<p class="rlic_tareqanwar_link rlic-inline">Continue: <a href="' . esc_url(get_permalink($this->related)), $rendered);
+        $this->assertStringContainsString($p4 . '<p class="rlic_tareqanwar_link rlic-inline">Continue: <a href="' . esc_url(get_permalink($cake)), $rendered);
+        $this->assertSame($html, preg_replace('~<p class="rlic_tareqanwar_link rlic-inline">.*?</p>~s', '', $rendered));
+        $this->assertSame($before, $this->index->statistics()['revision']);
+        $this->assertSame(1, substr_count($this->plugin->append('<a href="' . get_permalink($this->related) . '">Already linked</a>' . $html), 'rlic-inline'));
+        wp_update_post(['ID' => $cake, 'post_status' => 'private']);
+        $this->assertStringNotContainsString('Chocolate cake oven baking guide', $this->plugin->append($html));
+        update_post_meta($this->source, '_rlic_manual', [$this->related]);
+        update_post_meta($this->source, '_rlic_mode', 'manual');
+        $this->assertSame(1, substr_count($this->plugin->append($html), 'rlic-inline'));
+        wp_update_post(['ID' => $this->source, 'post_content' => $p1 . $p2]);
+        $this->goToPost();
+        $this->assertStringContainsString('rlic-related', $this->plugin->append($p1 . $p2));
     }
 
     private function drain(): void

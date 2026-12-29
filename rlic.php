@@ -3,8 +3,8 @@
 /**
  * Plugin Name: Related Links Inside Content
  * Plugin URI: https://wordpress.org/plugins/related-links-inside-content/
- * Description: Relevant internal links with private local content matching, manual curation, and a block editor block.
- * Version: 2.2.0
+ * Description: Related posts and inline internal links with local content matching, manual curation, Gutenberg, Classic Editor and shortcodes.
+ * Version: 2.3.0
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Tareq Anwar
@@ -15,10 +15,10 @@
  */
 
 defined('ABSPATH') || exit;
-define('RLIC_VERSION', '2.2.0');
+define('RLIC_VERSION', '2.3.0');
 define('RLIC_FILE', __FILE__);
-define('RLIC_SCHEMA', '3');
-foreach (['Language', 'Tokenizer', 'Ranker', 'Queue', 'Store', 'Index', 'Recommendations', 'Worker', 'Evaluator', 'Commands', 'Plugin'] as $rlic_class) {
+define('RLIC_SCHEMA', '4');
+foreach (['Paragraphs', 'Language', 'Tokenizer', 'Ranker', 'Queue', 'Store', 'Index', 'Recommendations', 'Worker', 'Evaluator', 'Commands', 'Plugin'] as $rlic_class) {
     require_once __DIR__ . '/includes/' . $rlic_class . '.php';
 }
 add_action('plugins_loaded', static function () {

@@ -1,6 +1,6 @@
 === Related Links Inside Content ===
 Contributors: trqnwr
-Tags: related posts, internal links, related content, content recommendations, gutenberg
+Tags: related posts, inline related posts, internal linking, seo, gutenberg
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
@@ -8,11 +8,11 @@ Stable tag: 2.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Relevant internal links with manual selections, automatic content matching, or both. Private local indexing and a Gutenberg block.
+Add related posts and inline internal links with automatic content matching or manual choices. Supports Gutenberg, Classic Editor and shortcode widgets.
 
 == Description ==
 
-Help readers discover useful content without sending your articles to an outside service.
+Help readers discover relevant posts and pages through contextual internal linking. Add useful navigation for readers and support your internal-linking SEO workflow, with content kept on your own server. No search-ranking improvement is guaranteed.
 
 * **Manual**: search published posts/pages, choose up to 12 links, and control their order.
 * **Automatic**: rank local content using field-normalized BM25F text relevance and shared categories/tags.

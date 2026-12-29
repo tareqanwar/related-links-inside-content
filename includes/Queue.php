@@ -177,6 +177,9 @@ final class Queue
         foreach ($this->db->get_results("SELECT status,COUNT(*) AS total FROM {$this->db->prefix}rlic_jobs GROUP BY status", ARRAY_A) as $row) {
             $counts[$row['status']] = (int) $row['total'];
         }
+        $counts['last_run'] = (int) get_option('rlic_worker_heartbeat', 0);
+        $next = wp_next_scheduled('rlic_index_batch');
+        $counts['stalled'] = ($counts['pending'] || get_option('rlic_index_running')) && $counts['last_run'] < time() - 300 && (!$next || $next < time() - 300);
         $counts['errors'] = $this->db->get_results("SELECT post_id,kind,attempts,error FROM {$this->db->prefix}rlic_jobs WHERE status='failed' ORDER BY post_id LIMIT 10", ARRAY_A);
         return $counts;
     }

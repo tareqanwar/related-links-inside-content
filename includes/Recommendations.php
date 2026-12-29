@@ -86,7 +86,19 @@ final class Recommendations
         $ids = $this->ranker->order($scores, [], 'automatic', 60);
         $ids = $this->ranker->diversify($ids, $this->index->signatures($ids));
         $scores = array_intersect_key($scores, array_fill_keys($ids, true));
-        return $this->store->put($id, $sourceDocument['content_hash'], $scores, (int) $stats['revision'], $details);
+        $contexts = ['content' => hash('sha256', get_post_field('post_content', $id)), 'slots' => []];
+        $settings = Plugin::effective($id);
+        if ($settings['automatic'] && 'inline' === $settings['placement']) {
+            $post = get_post($id);
+            $html = has_blocks($post->post_content) ? $post->post_content : wpautop($post->post_content);
+            foreach (Paragraphs::select(Paragraphs::scan($html), $settings['gap'], min($settings['count'], $settings['inline_max'])) as $slot) {
+                $context = $this->compute($this->index->textMatches($slot['heading'], '', $slot['text'], $sourceDocument['language'], $id), $stats);
+                $ids = $this->ranker->order($context['scores'], [], 'automatic', 12);
+                $ids = $this->ranker->diversify($ids, $this->index->signatures($ids), 12);
+                $contexts['slots'][$slot['key']] = array_intersect_key($context['scores'], array_fill_keys($ids, true));
+            }
+        }
+        return $this->store->put($id, $sourceDocument['content_hash'], $scores, (int) $stats['revision'], $details, $contexts);
     }
 
     public function compute(array $matches, array $stats): array
@@ -119,10 +131,17 @@ final class Recommendations
         $fallbackLanguage = Language::normalize(get_locale()) ?: 'en';
         $sourceLanguage = Index::language(get_post($id), !empty($row['source_language']) ? $row['source_language'] : $fallbackLanguage);
         $manual = $this->manual($id);
+        $scores = array_diff_key($scores, array_fill_keys($this->dismissed($id), true));
         // Sort and discard zero-score candidates before hydrating any WordPress posts.
         $ids = $this->ranker->order($scores, $manual, $mode, 60);
+        return $this->hydrate($ids, $id, $mode, $manual, $sourceLanguage, max(1, min(12, $limit)));
+    }
+
+    private function hydrate(array $ids, int $id, string $mode, array $manual, string $sourceLanguage, int $limit): array
+    {
+        $fallbackLanguage = Language::normalize(get_locale()) ?: 'en';
         $result = [];
-        $limit = max(1, min(12, $limit));
+        $limit = max(1, min(144, $limit));
         foreach (array_chunk($ids, 24) as $chunk) {
             $query = new \WP_Query(['post__in' => $chunk, 'post_type' => Index::types(), 'post_status' => 'publish',
                 'has_password' => false, 'posts_per_page' => count($chunk), 'no_found_rows' => true,
@@ -142,6 +161,58 @@ final class Recommendations
             }
         }
         return $result;
+    }
+
+    public function dismissed(int $id): array
+    {
+        return array_slice(array_values(array_filter(array_map('absint', (array) get_post_meta($id, '_rlic_dismissed', true)))), 0, 200);
+    }
+
+    /** Ephemeral query only: unsaved content is never persisted or added to the public index. */
+    public function draft(int $id, string $title, string $body, string $language = '', array $dismissed = []): array
+    {
+        $language = Language::normalize($language) ?: Index::language(get_post($id));
+        $stats = $this->index->statistics();
+        $ranked = $this->compute($this->index->textMatches($title, '', $body, $language, $id), $stats);
+        $scores = array_diff_key($ranked['scores'], array_fill_keys(array_merge($this->dismissed($id), $dismissed), true));
+        $ids = $this->ranker->order($scores, [], 'automatic', 60);
+        $ids = $this->ranker->diversify($ids, $this->index->signatures($ids));
+        $posts = $this->hydrate($ids, $id, 'automatic', [], $language, 12);
+        return ['posts' => $posts, 'details' => array_intersect_key($ranked['details'], array_fill_keys(wp_list_pluck($posts, 'ID'), true))];
+    }
+
+    /** No retrieval/scoring here: use only the worker's durable paragraph lists. */
+    public function inline(int $id, string $html, array $settings): string
+    {
+        $row = $this->store->get($id);
+        $contexts = $row['contexts'] ?? [];
+        if (($contexts['content'] ?? '') !== hash('sha256', get_post_field('post_content', $id))) {
+            $this->queue->enqueue($id, 'refresh', [], false);
+            return $html . $this->render($id, $settings['mode'], $settings['count']);
+        }
+        $slots = Paragraphs::select(Paragraphs::scan($html), $settings['gap'], min($settings['count'], $settings['inline_max']));
+        if (!$slots) { return $html . $this->render($id, $settings['mode'], $settings['count']); }
+        $manual = 'automatic' === $settings['mode'] ? [] : $this->manual($id);
+        $dismissed = array_fill_keys($this->dismissed($id), true);
+        $lists = $all = [];
+        foreach ($slots as $slot) {
+            $scores = 'manual' === $settings['mode'] ? [] : array_diff_key($contexts['slots'][$slot['key']] ?? [], $dismissed);
+            $lists[$slot['key']] = $this->ranker->order($scores, $manual, $settings['mode'], 60);
+            $all = array_merge($all, $lists[$slot['key']]);
+        }
+        $language = Index::language(get_post($id), $row['source_language'] ?: (Language::normalize(get_locale()) ?: 'en'));
+        $posts = $this->hydrate(array_values(array_unique($all)), $id, $settings['mode'], $manual, $language, 12 * 12);
+        $posts = array_column($posts, null, 'ID');
+        $used = []; $insertions = []; $origin = home_url('/'); $links = Paragraphs::links($html, $origin);
+        foreach ($slots as $slot) {
+            foreach ($lists[$slot['key']] as $target) {
+                if (isset($used[$target]) || !isset($posts[$target]) || Paragraphs::linked($links, get_permalink($posts[$target]), $target, $origin)) { continue; }
+                $used[$target] = true;
+                $insertions[$slot['offset']] = '<p class="rlic_tareqanwar_link rlic-inline">' . esc_html($settings['label']) . ': <a href="' . esc_url(get_permalink($posts[$target])) . '">' . esc_html(get_the_title($posts[$target])) . '</a></p>';
+                break;
+            }
+        }
+        return Paragraphs::insert($html, $insertions);
     }
 
     public function render(int $id, string $mode = 'hybrid', int $count = 3, string $label = ''): string

@@ -18,6 +18,7 @@ final class Worker
 
     public function run(int $limit = 100, float $seconds = 8.0): array
     {
+        update_option('rlic_worker_heartbeat', time(), false);
         $this->index->batch();
         $result = $this->queue->process(function ($id, $kind, $payload) {
             return 'index' === $kind ? $this->index->update($id, !empty($payload['force'])) : $this->recommendations->refresh($id);

@@ -37,6 +37,23 @@ final class Commands
         \WP_CLI::success(sprintf('Queued %d failed tasks.', $this->queue->retry()));
     }
 
+    /** Export local editorial labels as JSON, without article text or visitor data. */
+    public function labels(): void
+    {
+        $posts = get_posts(['post_type' => Index::types(), 'post_status' => 'publish', 'has_password' => false, 'posts_per_page' => 1001, 'meta_key' => '_rlic_feedback', 'orderby' => 'ID', 'order' => 'ASC']);
+        if (count($posts) > 1000) { \WP_CLI::error('Label export is limited to 1000 source posts; export a smaller editorial set.'); }
+        $queries = [];
+        foreach ($posts as $post) {
+            if (!Index::eligible($post)) { continue; }
+            $grades = [];
+            foreach ((array) get_post_meta($post->ID, '_rlic_feedback', true) as $target => $grade) {
+                if (Index::eligible(get_post((int) $target)) && is_int($grade) && $grade >= 0 && $grade <= 3) { $grades[(int) $target] = $grade; }
+            }
+            if ($grades) { $queries[] = ['source' => $post->ID, 'grades' => (object) $grades]; }
+        }
+        \WP_CLI::line(wp_json_encode(['queries' => $queries]));
+    }
+
     /**
      * Evaluate stored public recommendations against local editor labels.
      *

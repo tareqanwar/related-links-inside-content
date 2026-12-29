@@ -21,6 +21,7 @@ final class Store
             updated_at bigint(20) unsigned NOT NULL,
             scores longtext NOT NULL,
             details longtext NOT NULL,
+            contexts longtext NOT NULL,
             source_language varchar(32) NOT NULL DEFAULT '',
             PRIMARY KEY  (post_id),
             KEY updated_at (updated_at)
@@ -43,13 +44,14 @@ final class Store
         $row = $this->db->get_row($this->db->prepare("SELECT * FROM {$this->db->prefix}rlic_results WHERE post_id=%d", $id), ARRAY_A);
         if ($row) {
             $row['scores'] = json_decode($row['scores'], true) ?: [];
+            $row['contexts'] = json_decode($row['contexts'] ?? '', true) ?: [];
             $row['details'] = json_decode($row['details'] ?? '', true) ?: [];
         }
         wp_cache_set($id, $row ?: false, 'rlic_results', 300);
         return $row ?: null;
     }
 
-    public function put(int $id, string $sourceHash, array $scores, int $revision, array $details = []): bool
+    public function put(int $id, string $sourceHash, array $scores, int $revision, array $details = [], array $contexts = []): bool
     {
         if (false === $this->db->query('START TRANSACTION')) {
             return false;
@@ -64,12 +66,14 @@ final class Store
         $scores = array_slice(array_filter($scores, static function ($score) {
             return $score > 0;
         }), 0, 60, true);
-        $ok = false !== $this->db->replace($this->db->prefix . 'rlic_results', ['post_id' => $id, 'source_hash' => $sourceHash, 'updated_at' => time(), 'scores' => wp_json_encode($scores), 'details' => wp_json_encode(array_intersect_key($details, $scores)), 'source_language' => $current['language']], ['%d', '%s', '%d', '%s', '%s', '%s']);
+        $ok = false !== $this->db->replace($this->db->prefix . 'rlic_results', ['post_id' => $id, 'source_hash' => $sourceHash, 'updated_at' => time(), 'scores' => wp_json_encode($scores), 'details' => wp_json_encode(array_intersect_key($details, $scores)), 'source_language' => $current['language'], 'contexts' => wp_json_encode($contexts)], ['%d', '%s', '%d', '%s', '%s', '%s', '%s']);
         $ok = false !== $this->db->delete($this->db->prefix . 'rlic_edges', ['source_id' => $id], ['%d']) && $ok;
-        if ($scores) {
+        $edges = $scores;
+        foreach ($contexts['slots'] ?? [] as $context) { $edges += $context; }
+        if ($edges) {
             $values = [];
             $args = [];
-            foreach ($scores as $target => $score) {
+            foreach ($edges as $target => $score) {
                 $values[] = '(%d,%d)';
                 array_push($args, $id, (int) $target);
             }
