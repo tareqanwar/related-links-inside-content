@@ -1,0 +1,56 @@
+{
+  "banner-1544x500.png": {
+    "width": 1544,
+    "height": 500,
+    "bytes": 597200,
+    "sha256": "0ddb943ed5bfbb1ae4983ab3dd5f145cf320c16785ac5a2a59f11cda978bca9a"
+  },
+  "banner-772x250.png": {
+    "width": 772,
+    "height": 250,
+    "bytes": 133546,
+    "sha256": "cffbaa0345e290b25205d41c88d1540a18324698ebe1c95838eb5a3b40316e8c"
+  },
+  "icon-128x128.png": {
+    "width": 128,
+    "height": 128,
+    "bytes": 13252,
+    "sha256": "fa060d9bfc68d36026929904ef95d33ee6f46c44b5730afd582f1d0ada8d2c12"
+  },
+  "icon-256x256.png": {
+    "width": 256,
+    "height": 256,
+    "bytes": 36547,
+    "sha256": "03428554652a645d70a74bf4723a5fcacbf0c0d2d2647f8bfc5de87ad19001ac"
+  },
+  "screenshot-1.png": {
+    "width": 1140,
+    "height": 1092,
+    "bytes": 118470,
+    "sha256": "6e6b86368384cb9afec8623936bece0d88ab2886b43e515a584c23cdbd0d6cb4"
+  },
+  "screenshot-2.png": {
+    "width": 938,
+    "height": 1027,
+    "bytes": 111150,
+    "sha256": "7cd2676d05b67783bcf4ad3398d24a5f8d1bc335e9aed536569882ecf929fef8"
+  },
+  "screenshot-3.png": {
+    "width": 1440,
+    "height": 1100,
+    "bytes": 105884,
+    "sha256": "0c5ad9f0c6ca9c0a89f470beb9edd5b357ab69837936433c73d61053758ae3db"
+  },
+  "screenshot-4.png": {
+    "width": 1440,
+    "height": 588,
+    "bytes": 60782,
+    "sha256": "23f89ce1450143f9fb5d14b6c37d3664a25765e3c2a24c07731abbebf99ec3ba"
+  },
+  "screenshot-5.png": {
+    "width": 390,
+    "height": 844,
+    "bytes": 53232,
+    "sha256": "f42bbe0e17fad44e7bef11d01ef7a4fe7ff5c60550cc08f7dffd45cc71d02797"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "method": "Built-in image_gen; original art, followed by mechanical WordPress-size export. Screenshots are real Chromium captures and are not generated.",
+  "prompts": [
+    {
+      "key": "directory_banner",
+      "prompt": "Create a polished WordPress plugin directory banner for the existing product 'Related Links Inside Content'. Produce a very wide 1544 by 500 pixel composition (approximately 3.088:1), edge-to-edge and opaque. Clean editorial software branding, quiet light warm-gray background, deep navy typography, restrained indigo and blue link accents matching native WordPress-style controls. Exact text only: 'Related Links' as the large main title, 'Inside Content' beneath it, and 'Manual · Automatic · Hybrid' as a small readable supporting line. On the opposite side, an elegant abstract illustration of connected content cards, simple lines and chain-link shapes; no fake application screenshot, no small unreadable labels. Generous negative space and safe padding; meaningful elements must remain intact when proportionally resized to 772 by 250. Refined flat artwork with subtle depth, crisp edges and professional typography. No WordPress logo, no claims about rankings, no badges, no watermarks, no extra text."
+    },
+    {
+      "key": "directory_icon",
+      "prompt": "Create a polished original 512 by 512 pixel square WordPress plugin directory icon for 'Related Links Inside Content'. Opaque indigo-blue rounded-square tile with generous corner rounding, a single bold white interlocking chain-link mark whose two links subtly suggest connected document cards. Restrained dark navy/indigo/blue palette, crisp nearly-flat vector-like treatment, minimal subtle depth, strong silhouette readable at 128 by 128. Centered, generous internal padding. White or very pale warm-gray outside the rounded tile. No text, letters, WordPress logo, badges, watermarks or extra objects. It must feel like the same clean editorial software identity as a light warm-gray and navy banner with indigo connected-content illustrations."
+    }
+  ]
+}

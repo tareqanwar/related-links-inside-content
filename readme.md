@@ -64,3 +64,7 @@ Use `[rlic]` or the original shortcode in shortcode-capable widgets. Classic Edi
 Export local public-source labels with `wp rlic labels > /private/path/labels.json`, then evaluate with `wp rlic evaluate --file=/private/path/labels.json`. Labels contain IDs and grades only. [Quality rubric](docs/QUALITY.md) separates synthetic acceptance from production editorial evidence. Overdue work is flagged after five minutes without a worker heartbeat and an overdue/missing schedule; use the existing scheduler or bounded CLI worker.
 
 For permanent removal, also delete `_rlic_dismissed`, `_rlic_feedback`, `_rlic_mode`, `_rlic_count`, and `_rlic_language` metadata after backing up. No visitor analytics or external model dependencies are added.
+
+## Plugin directory presentation
+
+The2.4.1 listing uses focused related-content/internal-linking tags, a clearer setup/SEO/performance description, original banner/icon artwork and real desktop/mobile screenshots. See the [directory preview and asset provenance](docs/DIRECTORY.md). Directory assets are kept separate from the installed plugin package; they add no reader requests or runtime weight. Internal links remain ordinary server-rendered anchors. Canonical tags, robots directives, schema and sitemaps stay with existing SEO tools.

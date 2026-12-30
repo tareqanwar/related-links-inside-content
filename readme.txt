@@ -1,18 +1,22 @@
 === Related Links Inside Content ===
 Contributors: trqnwr
-Tags: related posts, inline related posts, internal linking, seo, gutenberg
+Tags: related posts, related content, internal linking, inline related posts, seo
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.4.0
+Stable tag: 2.4.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Related posts and inline internal links with automatic or manual choices. Gutenberg, Classic Editor and shortcode widget support.
+Add related posts and contextual internal links with automatic matching, manual curation, Gutenberg, Classic Editor and shortcodes.
 
 == Description ==
 
-Help readers discover relevant posts and pages through contextual internal linking. Add useful navigation for readers and support your internal-linking SEO workflow, with content kept on your own server. No search-ranking improvement is guaranteed.
+Connect each article to useful related content. Related Links Inside Content adds related posts, related pages and contextual internal links using automatic content matching, manual selections or a combination of both. Choose an end-of-article list, paragraph-aware links, a Gutenberg block or a shortcode.
+
+= Internal linking with editorial control =
+
+Help visitors discover the next useful article and build clear paths between related pages. Links are ordinary server-rendered HTML anchors with descriptive post titles, available to readers and crawlers without frontend JavaScript. The plugin complements your existing SEO setup; it does not replace canonical, sitemap or metadata tools, and no search-ranking improvement is guaranteed.
 
 * **Manual**: search published posts/pages, choose up to 12 links, and control their order.
 * **Automatic**: rank local content using field-normalized BM25F text relevance and shared categories/tags.
@@ -24,9 +28,17 @@ Help readers discover relevant posts and pages through contextual internal linki
 * **Private by design**: no external requests, tracking, API keys, or remote AI service.
 * **Safe destinations**: drafts, private posts, password-protected posts, trashed posts, and excluded posts never appear as recommendations, even from cached results.
 
+= Relevant content matching =
+
 BM25F normalizes title, excerpt, and body lengths separately, then combines their evidence with weights 4:2:1 before term saturation. Informative title terms and rare terms receive priority during candidate retrieval. Same-language matching and near-duplicate suppression improve the final list. A small shared-taxonomy signal supplements text relevance. The default Uncategorized category is ignored. This is lexical matching, not semantic AI: synonyms and languages without word boundaries may need manual curation. There is no universal best ranking algorithm; evaluate suggestions against your own content.
 
-Indexing and recommendation refreshes run in recoverable, deduplicated WordPress Cron jobs with retries and bounded work budgets. Reader requests load durable ranked IDs and never run the scoring engine. Changed published content queues an incremental index update. Unchanged saves and revisions do not invalidate unrelated results. Queries use at most 24 distinctive source terms, 300 text candidates, and 100 taxonomy candidates. These deliberate bounds suit typical hosting; very large sites should benchmark their workload. No full content scan runs on ordinary reader page views.
+= Built for WordPress performance and privacy =
+
+Indexing and recommendation refreshes run in recoverable, deduplicated WordPress Cron jobs with retries and bounded work budgets. Reader requests load durable ranked IDs and never run the scoring engine. Changed published content queues an incremental index update. Unchanged saves and revisions do not invalidate unrelated results. Queries use at most 24 distinctive source terms, 300 text candidates, and 100 taxonomy candidates. These deliberate bounds suit typical hosting; very large sites should benchmark their workload. No full content scan runs on ordinary reader page views. No frontend JavaScript, external API, tracking request or font download is added.
+
+= Editors and placement =
+
+Use the native Gutenberg block, Classic Editor Visual/Text insert button, or shortcode-capable widgets in Elementor, Divi, Beaver Builder, Bricks and WPBakery. Manual curation and draft review remain in the standard WordPress post editor. Proprietary builder UIs are not individually browser-certified; their shortcode placement contracts and content-storage limits are explained below.
 
 == Installation ==
 
@@ -54,6 +66,12 @@ Use the Related Links panel in the editor. Search for a published post/page, add
 = Does it work outside Gutenberg? =
 Yes. Classic Editor has a Visual/Text Insert Related Links button. Use `[rlic mode="hybrid" count="3"]` in Elementor Shortcode widgets, Divi Code modules, Beaver Builder HTML modules, Bricks Shortcode elements, or WPBakery Text Blocks/Shortcode Mapper. Configure manual selections and draft controls in the standard WordPress post editor. Proprietary builder editing sessions do not get a separate native suggestion panel. Builders storing article text outside post_content may require manual curation or an integration to index that text. Nested builder layouts are intentionally skipped by automatic inline placement; explicit shortcodes give precise control. Disable automatic placement on posts using builder-owned templates if the template would otherwise add another list. Automated browser acceptance covers Gutenberg and Classic Editor; proprietary builder UIs have not been individually browser-certified.
 
+= How does this help internal-linking SEO? =
+It creates contextual, descriptive links between eligible public posts and pages. Links are rendered on the server and retain standard crawlable anchors. Choose destinations and placement that help readers; search engines decide how links affect discovery or rankings. The plugin adds no canonical tags, robots directives, schema markup or sitemaps, so those remain with your existing theme or SEO plugin.
+
+= Will it slow down my WordPress site? =
+Content matching runs in bounded background jobs. Readers load stored recommendation IDs; they do not run ranking or scan your full content library. Public destinations are fetched in batches and checked again before display. Keep WP-Cron or your existing scheduler working, and benchmark unusually large sites using your own hosting and content. No visitor analytics or external requests are added.
+
 = Does this send data to AI providers? =
 No. All indexing and scoring happen on your WordPress server. No API key or third-party account is required.
 
@@ -66,7 +84,19 @@ Use `rlic_post_types` to select public post types and `rlic_stopwords` to add la
 = What data remains after deactivation or deletion? =
 Deactivation stops the background index jobs. The plugin retains its local index, settings, and editorial choices so reinstalling or rolling back does not destroy your work. Removal instructions for administrators are in the repository README.
 
+== Screenshots ==
+
+1. Recommendation defaults, placement preview and content-index status in the redesigned settings page.
+2. Classic Editor curation with selected links, matching explanations and grouped post controls.
+3. Native Gutenberg block preview with mode, link-count and heading controls.
+4. Theme-inheriting related links shown on an actual article, with descriptive crawlable links.
+5. Responsive editorial controls on a narrow mobile screen.
+
 == Changelog ==
+
+= 2.4.1 =
+* Focused directory tags, clearer internal-linking and performance documentation, and updated interface screenshots.
+* Preserve server-rendered internal links, privacy checks and all existing placement/editor contracts.
 
 = 2.4.0 =
 * Clearer settings and editorial panels with live examples, contextual controls and actionable index status.
