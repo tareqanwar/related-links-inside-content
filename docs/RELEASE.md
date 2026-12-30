@@ -6,4 +6,4 @@ The screenshots show settings, populated Classic Editor curation, Gutenberg bloc
 
 This patch preserves recommendation, database, placement, privacy and editor behavior. Requirements remain WordPress 6.6+ and PHP 7.4+. All four compatibility jobs and 24 browser flows pass on the exact candidate (CI52691563928). Local acceptance includes 37 PHP tests and 422 assertions. PHP line coverage remains 95.28%, below the 100% target; measurement gaps remain documented. Audits report no known advisories. Plugin Check reports zero errors and eight reviewed existing warnings.
 
-Version 2.4.1 is published on GitHub. WordPress.org publication is pending; version 2.4.0 remains the last verified directory release at SVN r3901910. Provider review and image-cache delays are separate from upload verification.
+Version 2.4.1 is published on [WordPress.org](https://wordpress.org/plugins/related-links-inside-content/) and GitHub. SVN r3902061, the public plugin download, all nine directory images and the visible listing have been verified. WordPress.org reports an approximately six-hour review delay before automatic updates reach existing sites.
